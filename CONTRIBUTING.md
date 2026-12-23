@@ -1,45 +1,50 @@
-# 贡献指南
+# 参与夜印 NightPrint
 
-感谢你愿意参与 夜印 NightPrint。无论是报 Bug、提建议还是改代码，都请先读这份说明。
+[项目首页](README.md) · [图文指南](docs/README.md) · [安全反馈](SECURITY.md)
 
 ## 报告问题
 
-1. 先在 [Issues](../../issues) 里搜一下，避免重复。
-2. 使用 **Bug 报告** 模板，尽量写清：
-   - 版本（如 1.0.0）
-   - Windows 版本（Win7 SP1 / Win10 / Win11，32 位还是 64 位）
-   - 打印机型号与驱动
-   - 复现步骤、期望结果、实际结果
-   - 相关日志（程序目录下 `logs\`）
-3. 截图或日志里如果含真实文件内容、客户名称，请先打码。
-4. 安全问题不要发公开 Issue，见 [SECURITY.md](SECURITY.md)。
+先在 [Issues](https://github.com/NightShiftDev007/NightPrint/issues) 搜索相同现象。提交 [Bug 报告](https://github.com/NightShiftDev007/NightPrint/issues/new?template=bug_report.yml)时，请提供以下信息。
+
+- 在「设置 → 关于夜印」查看版本号，注明安装版或自行构建、Windows 10 / 11 版本和系统架构。
+- 说明文件格式、页数、份数、选页和排版设置。设备相关问题请附打印机型号、驱动版本和系统队列状态。
+- 给出最短复现步骤、期望结果和实际结果。区分预览、直接导出 PDF、提交到 Windows 和实际出纸这几个环节。
+- 如需日志，通过「设置 → 关于夜印 → 打开日志目录」查找，只附故障时间附近的相关片段。请遮盖个人路径、文件内容、客户信息、打印机地址和凭据。
+
+请使用自制示例文件复现问题。任务文件、历史 CSV 和截图都可能包含原文件路径或业务数据。安全漏洞请按[安全反馈](SECURITY.md)私下报告。
 
 ## 功能建议
 
-用 **功能建议** 模板，说明：
+在[功能建议](https://github.com/NightShiftDev007/NightPrint/issues/new?template=feature_request.yml)中说明打印场景、文件规模、目前的操作、希望得到的结果以及可接受的替代方式。请区分系统右键打印、夜印队列和其他应用内的打印。批量上传、云端转换、捆绑推广和绕过许可证的需求不在项目范围内。
 
-- 你遇到的场景（什么工作、多少文件、现在怎么处理）
-- 希望软件怎么改
-- 有没有替代做法
+## 构建与验证
 
-范围外的需求（批量上传、云端转换、捆绑推广、绕过许可证）不会接受。
+在 Windows x64 上使用 .NET 8 SDK 和 PowerShell 7。夜印桌面工程在 `prototypes/Argus`，请从仓库根目录构建 `prototypes/NightPrint.sln`。部分文档转换还需本机 WPS 或 Microsoft Office。
 
-## 提交代码
+```powershell
+dotnet build prototypes/NightPrint.sln -c Release
+dotnet publish prototypes/Argus/NightPrint.csproj -c Release -o artifacts/portable
+```
 
-1. Fork 本仓库，从 `main` 开一个分支。
-2. 构建环境：Windows 10/11 x64 ＋ **.NET 8 SDK**；Office 文档转换需要本机安装 Microsoft Office 或 WPS。
-3. 代码风格跟随现有代码：C# / XAML 保持现有命名与注释密度，不改无关文件，不做大范围格式化。
-4. 提交信息用 `type: summary` 形式，例如：
-   - `fix: 修复 txt 打印乱码`
-   - `feat: 监视文件夹支持子目录`
-   - `docs: 补充构建说明`
-5. 提交前至少跑通：
-   ```bat
-   dotnet build prototypes/NightPrint.sln -c Release
-   ```
-   涉及主程序行为时，运行[离线回归测试](prototypes/Argus/README.md#离线验证)。
-6. 发 PR，写清改了什么、怎么验证、有没有已知限制。
+便携目录使用 .NET 8 桌面运行时。运行 `.\artifacts\portable\NightPrint.exe` 可手工检查。不要在个人数据目录或正在使用的安装目录内发布。涉及程序行为的更改请运行[离线回归测试](prototypes/Argus/README.md#离线验证)，在 PR 中分别注明离线检查、Office 兼容性和真实设备验证情况。
+
+### 生成安装包
+
+使用 Inno Setup 6.7.3，将 `ISCC.exe` 加入 PATH 或用 `-Iscc` 指定路径。
+
+```powershell
+pwsh -File packaging/build.ps1
+```
+
+脚本生成包含 .NET 8 运行时的 win-x64 安装包，核对依赖、OCR 文件和简体中文安装文案，输出 `artifacts/NightPrint-<版本>-win-x64-Setup.exe` 及 `artifacts/SHA256SUMS.txt`。指定 `-ChineseLanguage` 时也会校验文件哈希。请勿提交构建产物和个人数据。
+
+## 提交变更
+
+1. Fork 后从 `main` 新建分支。保持现有 C# 和 XAML 风格，避免无关格式化。
+2. 提交信息可写成 `fix: 修复选页范围校验`、`feat: 增加打印模板` 或 `docs: 更新设置指南`。
+3. 界面变更请同步中英文文案、[使用手册](prototypes/Argus/README.md)和[图文指南](docs/README.md)。只使用示例数据截图，核对正式版按钮、路径、菜单和隐私信息。离线测试包含模拟状态，请勿将模拟打印界面当成正式队列。
+4. 发起 PR 时写清改动范围、验证步骤和限制。仅修改文档时请检查相对链接、标题锚点、截图和命令。
 
 ## 许可证
 
-本项目以 GNU GPLv3 发布。你提交的代码将按同一许可证发布；提交即表示你确认有权这样做。
+项目沿用 [GNU GPLv3](LICENSE)。请确保有权按相同许可提交代码，保留 PrintPile 的来源和版权说明，以及界面灵感来自 Argus 的说明。

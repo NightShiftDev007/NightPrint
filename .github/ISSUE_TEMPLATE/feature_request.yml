@@ -1,21 +1,25 @@
 name: 功能建议
-description: 说明场景与期望，帮助判断优先级
+description: 描述在夜印中的实际工作流程和希望改进的地方
 title: "[Feature] "
 labels: ["enhancement"]
 body:
+  - type: markdown
+    attributes:
+      value: |
+        建议先查看[图文指南](https://github.com/NightShiftDev007/NightPrint/blob/main/docs/README.md)和[设置指南](https://github.com/NightShiftDev007/NightPrint/blob/main/docs/settings.md)。请用示例数据描述需求。
   - type: textarea
     id: scenario
     attributes:
       label: 使用场景
       description: 你在做什么工作？一次处理多少文件？现在怎么解决？
-      placeholder: 例如：每月要打印约 200 份报销单，现在只能分成 10 次打印……
+      placeholder: 每周要给不同部门分发资料，每个部门的份数和收件顺序都不同……
     validations:
       required: true
   - type: textarea
     id: proposal
     attributes:
       label: 期望的改法
-      description: 你希望软件怎么操作、界面放在哪里
+      description: 说明从哪个入口操作、希望节省哪些步骤，以及如何判断输出符合预期。
     validations:
       required: true
   - type: textarea

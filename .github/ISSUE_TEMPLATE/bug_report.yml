@@ -1,18 +1,18 @@
 name: Bug 报告
-description: 提交可复现的问题，帮助定位
+description: 报告夜印的打印、排版、OCR、设置或安装问题
 title: "[Bug] "
 labels: ["bug"]
 body:
   - type: markdown
     attributes:
       value: |
-        提交前请先搜索已有 Issue。安全问题请走 SECURITY.md，不要发公开 Issue。
+        提交前请先搜索已有 Issue，查看[常见问题](https://github.com/NightShiftDev007/NightPrint/blob/main/docs/README.md#常见问题)。安全漏洞请使用[私密反馈渠道](https://github.com/NightShiftDev007/NightPrint/blob/main/SECURITY.md)。
   - type: input
     id: version
     attributes:
       label: 软件版本
-      description: 设置/关于页显示的版本号
-      placeholder: 例如 夜印 NightPrint 1.0.0
+      description: 见「设置 → 关于夜印」，请注明安装版或自行构建
+      placeholder: 夜印 NightPrint 1.0.2 安装版
     validations:
       required: true
   - type: input
@@ -33,11 +33,11 @@ body:
     id: steps
     attributes:
       label: 复现步骤
-      description: 越具体越好，包括文件格式、数量、相关设置
+      description: 请注明文件格式、数量、打印参数和发生问题的环节。尽量使用示例数据复现。
       placeholder: |
         1. 拖入 20 个 PDF 和 5 个 Word
         2. 设置双面、每页 2 版
-        3. 点击开始打印
+        3. 点击「整批预览」核对正反面
         4. ……
     validations:
       required: true
@@ -51,14 +51,14 @@ body:
     id: actual
     attributes:
       label: 实际结果
-      description: 有报错请贴原文；可附截图
+      description: 请说明预览、导出、系统队列或实际出纸的结果。附图前请遮盖私人信息。
     validations:
       required: true
   - type: textarea
     id: logs
     attributes:
       label: 日志
-      description: 程序目录下 logs\ 中的相关日志；含真实文件名/客户信息请先打码
+      description: 通过「设置 → 关于夜印 → 打开日志目录」查找。仅粘贴故障附近的片段，遮盖用户名、文件路径、设备地址和客户信息。
       render: text
     validations:
       required: false

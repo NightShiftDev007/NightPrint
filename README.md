@@ -1,51 +1,46 @@
 # 夜印 NightPrint
 
-**基于 [PrintPile](https://github.com/xmmtr/printpile) 二次开发的 Windows 批量打印工具，界面设计灵感来自 Argus。**
+把 PDF、Office 文档、图片和文本放进同一个队列，按顺序整套打印，或排在同一张纸上。打印前可逐张核对正反面，也能直接导出可搜索的 PDF。
 
-在一个队列里整理 PDF、Word、Excel、PPT、图片和文本。可先核对每张纸的正反面，再整套打印、拼版或导出可搜索的 PDF。文档转换和 OCR 在本机完成。
+**[下载 v1.0.2 安装包（Windows x64）](https://github.com/NightShiftDev007/NightPrint/releases/download/v1.0.2/NightPrint-1.0.2-win-x64-Setup.exe)** · [最新发布与校验文件](https://github.com/NightShiftDev007/NightPrint/releases/latest) · [图文指南](docs/README.md) · [完整手册](prototypes/Argus/README.md) · [更新日志](CHANGELOG.md)
 
-[下载 Windows x64 安装包](https://github.com/NightShiftDev007/NightPrint/releases/latest) · [使用手册](prototypes/Argus/README.md) · [提交问题](https://github.com/NightShiftDev007/NightPrint/issues) · [贡献指南](CONTRIBUTING.md)
+![夜印批量打印队列，左侧排列五份文档，右侧预览年度阅读报告](docs/screenshots/nightprint-queue.png)
 
-![批量打印队列与逐页预览](docs/screenshots/nightprint-queue.png)
+夜印由 [NightShiftDev007](https://github.com/NightShiftDev007) 基于 [PrintPile](https://github.com/xmmtr/printpile) 二次开发，界面设计灵感来自 **Argus**。文档转换和 OCR 在本机完成。
 
 ## 安装与第一次打印
 
-1. 在 [Releases](https://github.com/NightShiftDev007/NightPrint/releases) 中下载以 `win-x64-Setup.exe` 结尾的安装包。支持 Windows 10 / 11 x64，内含 .NET 8 桌面运行时与简体中文、英文离线 OCR 模型。
-2. 运行安装程序，可选择创建桌面快捷方式和资源管理器右键菜单。安装范围为当前 Windows 用户。安装包目前没有代码签名，可用同一发布页的 `SHA256SUMS.txt` 核对文件。
-3. 首次启动会进入设置向导。核对系统集成、保存位置和 AI 访问，或直接使用默认设置。之后进入空白队列或恢复上次任务。确认打印会向 Windows 提交真实任务。
-4. 使用 Windows 右键菜单「加入夜印打印队列」时，文件会加入本机队列。Windows 11 可在「显示更多选项」里查找。工具箱内可以移除菜单。
-5. 如需将系统现有的「打印」改为先进入夜印，打开「设置 → Windows 集成 → 接管系统右键『打印』」，核对文件类型后应用。默认关闭。仅支持标准的文件关联命令，关闭或卸载时会尝试恢复原有命令。此选项不修改双击打开方式和默认打印机。
+1. 在 Windows 10 或 11 x64 上运行安装包。它为当前用户安装，包含 .NET 8 桌面运行时和简体中文、英文离线 OCR 模型。可选桌面快捷方式和「加入夜印打印队列」右键菜单。安装包尚未签名，建议先[核对 SHA-256](docs/README.md#校验安装包)。
+2. 首次启动时，选择「使用默认设置」即可开始。需要自定义时，按[设置向导](docs/settings.md#首次配置)选择系统集成、保存位置和 AI 访问。普通打印无需管理员权限。
+3. 将文件或文件夹拖入「批量打印」，核对勾选项、顺序、页码和份数。蓝色选中行用于编辑，**勾选框决定打印范围**。
+4. 在左下角选打印机，设置纸张、单双面和彩色模式。用「整批预览」核对顺序，再点「检查并打印」。点「确认打印」会向 Windows 提交真实任务。
 
-安装版默认保存位置为 `%LOCALAPPDATA%\NightPrint`。首次设置或「设置 → 数据与历史」中只需选择一次根目录，夜印自动分类存放数据、历史、PDF 输出、日志和缓存。启动配置保留在默认位置，用于定位数据及管理权限。卸载时保留个人配置、队列和历史。更新请通过本仓库 Releases 下载，程序不会自动安装上游版本。
+只想生成文件时，点右下角打印按钮旁的箭头，选择「导出合并 PDF」或「分别导出 PDF」。扫描件需要勾选「离线 OCR」才能添加文字层。
 
-![夜印首次配置向导](docs/screenshots/nightprint-welcome.png)
+## 按任务查找功能
 
-### 本地 AI 访问
-
-「设置 → AI 访问」默认关闭。手动开启后，可使用「使用说明与配置」复制本机 MCP 配置。夜印保持运行时，当前 Windows 用户下的客户端可读取队列数量、近 30 天按日汇总的任务状态和打印用量。接口不会返回文件名、路径、文档正文或打印机地址，也不能提交打印和修改设置。客户端如何使用返回的统计取决于其自身配置。
-
-## 常用功能
-
-| 场景 | 操作 |
+| 要做的事 | 入口 |
 | --- | --- |
-| 会议资料、合同、投标文件 | 按文件、整套或分组打印，支持封面、目录、分隔页、页眉页脚和连续编号 |
-| 发票、证件、照片 | 跨文件拼版、毫米尺寸、裁剪、四角校正、用途水印、发票核对与 CSV 汇总 |
-| 扫描件与电子文档 | 离线识别、提取文字、导出 TXT、生成可搜索 PDF，支持保留已有文字、链接和常用表单 |
-| 大批量任务 | 批量修改参数、规则匹配、整批预览、空白页检查、试打、暂停、补打、续打和用量统计 |
-| 打印机管理 | 设备偏好、纸盒、校准、手动双面和多设备分配 |
-| 重复工作 | 打印模板、保存和恢复任务、历史重打、文件夹监视 |
+| 多份会议资料按套出纸、让章节从正面开始 | [整套打印与拼版](prototypes/Argus/README.md#打印工具箱) |
+| 证件正反面同纸、发票去重、照片按毫米排版 | [打印工具箱](prototypes/Argus/README.md#打印工具箱) |
+| 提取扫描件文字、合并时保留链接和表单 | [离线识别](prototypes/Argus/README.md#离线文字识别) · [PDF 导出](prototypes/Argus/README.md#pdf-导出) |
+| 先试打一份、卡纸后补印、手动双面 | [试打、续打和手动双面](prototypes/Argus/README.md#试打续打和手动双面) |
+| 保存队列、重打失败项、套用模板 | [队列工具](prototypes/Argus/README.md#队列工具) |
+| 更改保存位置、限制历史占用、备份偏好 | [数据与历史](docs/settings.md#数据与历史) · [偏好备份](docs/settings.md#偏好备份) |
+| 设置自启动、Windows 右键打印或本机 MCP | [设置指南](docs/settings.md) |
 
-![打印工具箱](docs/screenshots/nightprint-tools.png)
+![打印工具箱中的打印与排版、办公工具和设备管理](docs/screenshots/nightprint-tools.png)
 
-## 使用边界
+## 使用前须知
 
-- 复杂 Office 文档可能需要本机的 WPS 或 Microsoft Office。离线 OCR 依赖 x64 Visual C++ 运行库，识别结果请核对。
-- 工具箱排版输出为固定版面图像。需要保留可搜索文字或表单时，从批量打印页的导出菜单选择「保留文字与交互」。原始数字签名请用「原件副本」。
-- 启用文件夹监视后，新文件可能按规则自动打印。已提交只表示交给系统打印队列，实际出纸以设备反馈为准。
+- 安装版默认将数据保存在 `%LOCALAPPDATA%\NightPrint`。在「设置 → 数据与历史」只需选择一个根目录。卸载后个人数据仍保留。
+- 普通右键菜单和接管已有「打印」可分别管理。接管默认关闭，仅支持部分文件类型，文件加入队列后仍需确认。开启文件夹监视规则后，符合条件的新文件可能自动打印。
+- AI 访问默认关闭。开启后同一 Windows 用户下的 MCP 客户端可读取队列和近 30 天的汇总统计，无法通过此接口获取文件名、正文、路径或提交打印。[查看访问范围](docs/settings.md#ai-访问)
+- 部分 Office 文档需要 WPS 或 Microsoft Office。OCR 依赖 x64 Visual C++ 运行库。需保持原数字签名时使用「原件副本」，工具箱排版导出会生成图像版。
 
 ## 从源码构建
 
-使用 Windows x64、.NET 8 SDK 和 PowerShell 7。新版桌面入口在 `prototypes/Argus`。
+Windows x64 上安装 .NET 8 SDK，在仓库根目录运行以下命令。夜印桌面入口位于 `prototypes/Argus`。
 
 ```powershell
 dotnet build prototypes/NightPrint.sln -c Release
@@ -53,16 +48,10 @@ dotnet publish prototypes/Argus/NightPrint.csproj -c Release -o artifacts/portab
 .\artifacts\portable\NightPrint.exe
 ```
 
-安装包使用 Inno Setup 6.7.3 构建。将 ISCC.exe 加入 PATH，或为脚本传入 `-Iscc` 路径。脚本会下载并核对固定版本的简体中文安装文案，输出安装包和 SHA-256 清单。
-
-```powershell
-pwsh -File packaging/build.ps1
-```
-
-[完整手册](prototypes/Argus/README.md)包含离线回归测试方法。
+[构建安装包与离线自检](CONTRIBUTING.md#构建与验证) · [常见问题](docs/README.md#常见问题) · [提交问题](https://github.com/NightShiftDev007/NightPrint/issues) · [安全反馈](SECURITY.md)
 
 ## 项目来源与许可
 
-本项目由 [NightShiftDev007](https://github.com/NightShiftDev007) 独立维护，基于 [xmmtr/printpile 1.2.2](https://github.com/xmmtr/printpile/tree/55567d789366c654268bce06b37192e23e9aa35b) 二次开发，保留上游提交历史和版权说明。**界面设计灵感来自 Argus**。本项目与上游 PrintPile、Argus 各自独立，版本号和下载渠道分开。
+夜印基于 [xmmtr/printpile 1.2.2](https://github.com/xmmtr/printpile/tree/55567d789366c654268bce06b37192e23e9aa35b) 独立维护，保留上游提交历史和版权说明。夜印、PrintPile 和 Argus 各自独立，请使用本仓库的发布渠道更新夜印。
 
-源代码沿用 [GNU GPLv3](LICENSE)。第三方组件说明见 [上游 NOTICE](BatchPrintCN-WPF/NOTICE)、[本版声明](packaging/NIGHTPRINT-NOTICE.txt) 和 [OCR 模型说明](prototypes/Argus/tessdata/NOTICE.txt)。
+源代码沿用 [GNU GPLv3](LICENSE)。参阅[上游 NOTICE](BatchPrintCN-WPF/NOTICE)、[本版声明](packaging/NIGHTPRINT-NOTICE.txt)和 [OCR 组件说明](prototypes/Argus/tessdata/NOTICE.txt)。

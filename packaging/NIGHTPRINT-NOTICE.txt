@@ -4,7 +4,9 @@ https://github.com/NightShiftDev007/NightPrint
 基于 PrintPile（https://github.com/xmmtr/printpile）二次开发。
 界面设计灵感来自 Argus。本项目由 NightShiftDev007 独立维护。
 原始版权与许可见 NOTICE 和 LICENSE。二次开发部分沿用 GNU GPL v3。
-版本号与更新渠道独立于上游。安装版数据位于 %LOCALAPPDATA%\NightPrint。
+版本号与更新渠道独立于上游。安装版默认保存位置为 %LOCALAPPDATA%\NightPrint。
+可在「设置 → 数据与历史」更改根目录，启动配置仍保留在默认位置。
+图文指南 https://github.com/NightShiftDev007/NightPrint/blob/main/docs/README.md
 
 The source code for this version is available from the matching release tag:
 https://github.com/NightShiftDev007/NightPrint/releases

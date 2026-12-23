@@ -1,4 +1,7 @@
-PrintPile local OCR components
+NightPrint local OCR components
+
+NightPrint is based on PrintPile. Recognition runs locally and does not
+require MCP access. Keep the x64 and tessdata directories with NightPrint.
 
 Tesseract .NET 5.2.0, Copyright 2012-2020 Charles Weld (Apache-2.0)
 https://github.com/charlesw/tesseract
