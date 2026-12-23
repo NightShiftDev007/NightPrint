@@ -43,7 +43,7 @@ public partial class Desk
     bool latestFirst = true;
     Entry details;
     string storageWarning;
-    static string StorePath(string name) => Path.Combine(AppPaths.DataDir, name + ".json");
+    string StorePath(string name) => Path.Combine(name is "desktop-history" or "usage" ? HistoryFolder : AppPaths.DataDir, name + ".json");
 
     void LoadRecords()
     {

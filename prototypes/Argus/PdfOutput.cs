@@ -143,7 +143,7 @@ public partial class Desk
                     progress?.Invoke();
                     var d = side.Run.Doc;
                     if (d.File != null) d.RequireUnchanged();
-                    if (d.Placeholder) throw new IOException("演示文件没有完整的排版，请在本机模式重新添加。");
+                    if (d.Placeholder) throw new IOException("文件排版不完整，请重新添加。");
                     var size = Dimensions(side);
                     var bitmap = RenderSide(side, 200);
                     var title = bookmarks && !side.Pad && side.Index == 0 && side.Copy == 1 ? d.Name : null;

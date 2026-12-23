@@ -96,10 +96,19 @@ public partial class Desk
         devices.Children.Add(device);
         var selection = new StackPanel();
         selection.Children.Add(devices);
-        var note = T("与本机打印队列同步，演示队列单独选择设备。", 12, "Sub");
+        var note = T("与打印队列同步，提交前可再次核对。", 12, "Sub");
         note.Margin = new Thickness(0, 8, 0, 1);
         note.TextWrapping = TextWrapping.Wrap;
         selection.Children.Add(note);
+        Card(right,"\uE713","首次配置","设置引导 管理员权限 保存 数据 位置 历史 文件夹 默认 权限 路径",
+            SettingRow("配置向导","重新选择访问权限和文件位置",ActionButton("重新配置",()=>ShowSetup())),
+            SettingRow("管理员权限",IsAdmin()?"当前已是管理员":"普通权限 · 默认推荐",ActionButton(IsAdmin()?"已授权":"请求授权",()=>AdminPrompt())),
+            PathSetting("应用数据",AppPaths.DataDir),
+            PathSetting("打印历史",HistoryFolder));
+        Card(right,"\uE945","AI 访问","本地 MCP 客户端 访问 权限 配置",
+            SettingRow("允许 AI 客户端访问","仅限本机只读统计，关闭后立即拒绝查询",Switch(preferences.AllowAi,ToggleAi)),
+            SettingRow("访问状态",LastAccessText,ActionButton("使用说明与配置",AiDetails)));
+
         Card(right, "\uE749", "本机打印机", "打印机属性 设备 默认 printer " + deviceName, selection);
 
         var folder = new StackPanel();

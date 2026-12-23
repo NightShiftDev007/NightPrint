@@ -214,7 +214,7 @@ public partial class Desk
                     var run = side.Run;
                     var doc = run.Doc;
                     if (doc.File != null) doc.RequireUnchanged();
-                    if (doc.Placeholder) throw new IOException("请在本机模式添加文档以生成完整排版。");
+                    if (doc.Placeholder) throw new IOException("请重新添加文档以生成完整排版。");
                     if (!ReferenceEquals(run,currentRun))
                     {
                         FinishSource();

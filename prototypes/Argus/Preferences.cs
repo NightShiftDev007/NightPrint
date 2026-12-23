@@ -15,6 +15,10 @@ public partial class Desk
     sealed class Preferences
     {
         public System.Collections.Generic.Dictionary<string,DeviceProfile> Profiles {get;set;}=new();
+        public bool SetupDone {get;set;}
+        public bool AllowAi {get;set;}
+        public string DataFolder {get;set;}
+        public string HistoryFolder {get;set;}
         public int Theme { get; set; }
         public bool English { get; set; }
         public string Printer { get; set; }
@@ -101,11 +105,12 @@ public partial class Desk
     void HandleClose(object sender, CancelEventArgs e)
     {
         if (busy) { e.Cancel = true; return; }
+        if (wizard!=null && !preferences.SetupDone) return;
         if (exitRequested || preferences.Close == CloseBehavior.Exit) return;
         e.Cancel = true;
         if (preferences.Close == CloseBehavior.Minimize) { MinimizeToTray(); return; }
         OpenDialog(Local("关闭夜印"));
-        Note(Local("本机队列会自动保存。演示队列退出后清空。"));
+        Note(Local("当前队列会自动保存。"));
         DialogFooter.Children.Add(ActionButton("取消", CloseDialog));
         DialogFooter.Children.Add(ActionButton("退出程序", () => { exitRequested = true; Close(); }));
         Finish(Local("最小化到托盘"), () => { CloseDialog(); MinimizeToTray(); });
@@ -141,14 +146,19 @@ public partial class Desk
         catch { return false; }
     }
 
+    static void WriteStartup(bool enable)
+    {
+        if (!enable) { RemoveOwnStartup(); return; }
+        using var key = Registry.CurrentUser.CreateSubKey(StartupKey);
+        key.SetValue(StartupName, $"\"{DesktopPath}\"");
+    }
+
     void ChangeStartup(bool enable)
     {
         if (reviewing) return;
         try
         {
-            using var key = Registry.CurrentUser.CreateSubKey(StartupKey);
-            if (enable) key.SetValue(StartupName, $"\"{DesktopPath}\"");
-            else key.DeleteValue(StartupName, false);
+            WriteStartup(enable);
             settingWarning = null;
         }
         catch (Exception ex) { settingWarning = "无法修改启动项  " + ex.Message; }

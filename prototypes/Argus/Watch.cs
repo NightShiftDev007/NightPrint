@@ -21,7 +21,7 @@ public partial class Desk
 
     void SyncWatch(bool keepActive = false)
     {
-        if (reviewing) return;
+        if (reviewing || !preferences.SetupDone) return;
         WatchEngine.HostCompletesMoves = true;
         WatchEngine.Busy = () => !live || busy || section == Section.Studio || pageDraftChanged || applyingFit || Shade.Visibility == Visibility.Visible || (section == Section.Watch && editingRule != null) || picker != null ||
             localQueue.Any(d => d.State == "未发送" && d.Included);
@@ -159,7 +159,7 @@ public partial class Desk
         var rules = Rules();
         int index = rules.FindIndex(x => x.Id == rule.Id);
         void Cancel() { editingRule = null; DrawSection(); }
-        var page = PageLayout(index < 0 ? "新建规则" : "编辑规则", "启用后，本机模式会自动打印新到的文件，无需逐次确认。", ActionButton("返回", Cancel, "\uE72B"));
+        var page = PageLayout(index < 0 ? "新建规则" : "编辑规则", "启用后会自动打印新到的文件，无需逐次确认。", ActionButton("返回", Cancel, "\uE72B"));
         var container = new DockPanel();
         page.Children.Add(container);
         var columns = new Grid();

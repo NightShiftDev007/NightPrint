@@ -48,6 +48,7 @@ public partial class Desk
 
     void StopServices()
     {
+        aiListener?.Cancel();
         WatchEngine.Stop();
         WatchEngine.Fire = null;
         WatchEngine.Busy = null;

@@ -39,6 +39,12 @@ namespace BatchPrintCN
         public static string PrintoutDir { get; private set; }
         public static string ConfigDir { get; private set; }
         public static string SettingsPath { get; private set; }
+        public static void UseDataFolder(string folder)
+        {
+            if (!Path.IsPathFullyQualified(folder)) throw new ArgumentException("请选择完整的数据目录。");
+            Directory.CreateDirectory(folder);
+            DataDir = Path.GetFullPath(folder);
+        }
         /// <summary>回退根目录（程序目录不可写时用）：64 号起改用 PrintPile 名。</summary>
         private static string AppDataRoot
         {

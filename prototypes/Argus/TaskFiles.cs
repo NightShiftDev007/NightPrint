@@ -109,7 +109,7 @@ public partial class Desk
 
     void OfferRecovery()
     {
-        if (reviewing || offeredRecovery || !live || section != Section.Print || busy || !IsLoaded) return;
+        if (!started || reviewing || offeredRecovery || !live || section != Section.Print || busy || !IsLoaded) return;
         offeredRecovery = true;
         if (docs.Count == 0 && File.Exists(RecoveryPath)) AskLoad(RecoveryPath, true);
     }
@@ -155,7 +155,7 @@ public partial class Desk
             if (task.Items.Length == 0) { if (!recovery) Message("打印任务", "该任务中没有文件。"); return; }
             if (task.Local != live)
             {
-                Message("切换队列后再打开", task.Local ? "这是本机任务，请切换到本机模式。" : "这是演示任务，请切换到演示模式。");
+                Message("任务不兼容","该文件是旧版演示任务，无法作为实际打印任务加载。");
                 return;
             }
             OpenDialog(recovery ? "恢复上次本机队列" : "打开打印任务", 540);

@@ -29,6 +29,13 @@ public partial class Desk : Window
     [STAThread]
     public static void Main(string[] args)
     {
+        if (args.Length==1 && args[0]=="--mcp") { ServeMcp(); return; }
+        if (args.Length>=2 && args[0]=="--admin-restart" && int.TryParse(args[1],out var oldPid))
+        {
+            try { using var parent=System.Diagnostics.Process.GetProcessById(oldPid); parent.WaitForExit(10000); }
+            catch (ArgumentException) { }
+            args=args.Skip(2).ToArray();
+        }
         if (args.Length == 1 && args[0] is "--register-menu" or "--unregister-menu" or "--uninstall-integration")
         {
             try
@@ -45,7 +52,7 @@ public partial class Desk : Window
         var app = new Application();
         app.Resources.MergedDictionaries.Add(new Wpf.Ui.Markup.ControlsDictionary());
         app.Resources.MergedDictionaries.Add(new Wpf.Ui.Markup.ThemesDictionary { Theme = Wpf.Ui.Appearance.ApplicationTheme.Dark });
-        bool review = args.FirstOrDefault() == "--review";
+        bool review = args.Length == 2 && args[0] == "--review";
         if (!review)
         {
             string path = BatchPrintCN.SingleInstance.CurrentExePath;
@@ -65,17 +72,20 @@ public partial class Desk : Window
             BatchPrintCN.SingleInstance.Watch(() => window.Dispatcher.InvokeAsync(window.RestoreDesktop));
             window.receiveDelay.Tick += window.DrainPaths;
             _ = window.ListenForFiles();
-            window.Loaded += (_, _) => { window.StartServices(); window.EnqueuePaths(incoming); };
+            window.Loaded += (_, _) =>
+            {
+                window.EnqueuePaths(incoming);
+                if (!window.preferences.SetupDone) window.ShowSetup();
+                else window.StartDesktop();
+            };
             window.Closed += (_, _) => { window.pipeStop.Cancel(); window.receiveDelay.Stop(); };
         }
-        if (!review) window.LoadRecords();
         if (args.Length == 2 && args[0] == "--review")
         {
             window.Review(args[1]);
             return;
         }
-        if (args.FirstOrDefault() == "--local") window.SwitchMode(true);
-        if (args.FirstOrDefault() == "--settings") window.Settings();
+        window.startPage=args.FirstOrDefault();
         try { app.Run(window); }
         finally { BatchPrintCN.SingleInstance.Release(); }
     }
@@ -83,17 +93,18 @@ public partial class Desk : Window
     public Desk(bool review = false)
     {
         InitializeComponent();
+        live=!review;
+        if (review) demoQueue.AddRange(Document.Samples());
         LoadPreferences(review);
         SetUpPickers();
         saveDelay.Tick += (_, _) => FlushSave();
-        Loaded += (_, _) => { if (section == Section.Print) Pan.Focus(); OfferRecovery(); };
-        LoadAutoRules();
+
         undoTimer.Tick += (_, _) => ForgetRemoval();
         clock.Tick += (s, e) => onTick?.Invoke(s, e);
         Closing += HandleClose;
         Closed += (_, _) => StopServices();
         Closed += (_, _) => { ForgetRemoval(); ReleaseQueues(); };
-        current = docs[0];
+        current = docs.FirstOrDefault();
         Width = Math.Min(Width, SystemParameters.WorkArea.Width - 32);
         Height = Math.Min(Height, SystemParameters.WorkArea.Height - 30);
         StateChanged += (_, _) =>
@@ -161,7 +172,7 @@ public partial class Desk : Window
             UpdateDropZone();
             if (e.Data.GetData(DataFormats.FileDrop) is string[] files) Import(files);
         };
-        Shade.MouseLeftButtonDown += (_, e) => { if (e.OriginalSource == Shade) CloseDialog(); };
+        Shade.MouseLeftButtonDown += (_, e) => { if (wizard==null && e.OriginalSource == Shade) CloseDialog(); };
         PreviewKeyDown += Shortcuts;
         SetUpPreviewMouse();
         Activated += (_, _) => { if (!busy && theme == 2 && light != SystemLight()) ApplyTheme(); };
@@ -184,6 +195,7 @@ public partial class Desk : Window
         }
         if (Shade.IsVisible)
         {
+            if (wizard!=null && e.Key==Key.Escape) { e.Handled=true;return; }
             if (Keyboard.FocusedElement is ComboBox { IsDropDownOpen: true }) return;
             if (e.Key == Key.Escape) { CloseDialog(); e.Handled = true; }
             return;
@@ -388,10 +400,6 @@ public partial class Desk : Window
         Tab("打印历史", () => Navigate(Section.History), section == Section.History);
         Tab("文件夹监视", () => Navigate(Section.Watch), section == Section.Watch);
         Chrome.Children.Clear();
-        var mode = ModeControl();
-        mode.IsEnabled = !busy && section != Section.Studio;
-        Chrome.Children.Add(mode);
-        Chrome.Children.Add(Divider());
         var themeButton = Tool(light ? "\uE708" : "\uE706", "切换深浅主题", () => SetTheme(light ? 0 : 1));
         themeButton.IsEnabled = !busy;
         Chrome.Children.Add(themeButton);
@@ -520,9 +528,6 @@ public partial class Desk : Window
         var advancedButton = ActionButton("高级打印", () => Navigate(Section.Advanced), "\uE9E9");
         advancedButton.ToolTip = CurrentOptions().Summary();
         Options.Children.Add(advancedButton);
-        var status = T(live ? "本机打印" : "仅模拟 · 不发送至打印机", 12, live ? "Orange" : "Sub");
-        status.Margin = new Thickness(0, 0, 10, 0);
-        if (ActualWidth > 1260) Commit.Children.Add(status);
         bool paused = live && docs.Any(d => d.State == "未发送" && d.Included);
         var print = ActionButton(!live ? "模拟打印" : deviceName == null ? "选择打印机" : paused ? "继续打印" : "检查并打印", PrintDialog, "\uE749", true);
         print.Height = 42;

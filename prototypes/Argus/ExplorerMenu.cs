@@ -115,21 +115,10 @@ public partial class Desk
 
     void DrainPaths(object sender, EventArgs e)
     {
-        if (!IsLoaded || busy || applyingFit || Shade.Visibility == Visibility.Visible || pageDraftChanged ||
+        if (!started || !IsLoaded || busy || applyingFit || Shade.Visibility == Visibility.Visible || pageDraftChanged ||
             section is Section.Advanced or Section.File or Section.Studio || editingRule != null) return;
         RestoreDesktop();
         Navigate(Section.Print);
-        if (!live && Rules().Any(r=>r.Enabled))
-        {
-            receiveDelay.Stop();
-            OpenDialog("切换到本机队列",510);
-            Note($"已收到 {pendingPaths.Count} 项。切换后本机已有的文件夹监视规则将恢复运行，是否继续？");
-            onDismiss=pendingPaths.Clear;
-            DialogFooter.Children.Add(ActionButton("取消",CloseDialog));
-            Finish("继续",()=>{onDismiss=null;CloseDialog();SwitchMode(true);receiveDelay.Start();});
-            return;
-        }
-        if (!live) SwitchMode(true);
         if (Shade.Visibility == Visibility.Visible) return;
         receiveDelay.Stop();
         var files = pendingPaths.Distinct(StringComparer.OrdinalIgnoreCase).ToArray();

@@ -44,7 +44,7 @@ namespace BatchPrintCN
             get { return Path.Combine(AppPaths.DataDir, "history.db"); }   // V4.1 便携化：程序目录\data\history.db
         }
 
-        private static string ConnStr { get { return "Data Source=" + DbPath; } }
+        private static string ConnStr { get { return new SqliteConnectionStringBuilder { DataSource = DbPath }.ToString(); } }
 
         /// <summary>确保数据库与表结构存在（首次调用建库，含迁移说明：后续加列用 ALTER TABLE ... 幂等执行）。</summary>
         public static void EnsureDb()

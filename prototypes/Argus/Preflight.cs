@@ -80,7 +80,7 @@ public partial class Desk
                         issues.Add(new(d,$"图片 {info.PixelWidth} × {info.PixelHeight}，满幅打印可能模糊"));
                     continue;
                 }
-                if (!d.IsPagePreview) { issues.Add(new(d,"演示模式仅显示示意页，本机模式可检查完整文档。")); continue; }
+                if (!d.IsPagePreview) { issues.Add(new(d,"文档尚未完成转换。")); continue; }
                 if (actual) d.Inspect();
                 if (d.Scan?.Scanned == false) issues.Add(new(d,"未完成版面体检  " + d.Scan.Error));
                 if (d.Scan?.Truncated == true) issues.Add(new(d,$"边界检查仅覆盖前 {d.Scan.ScannedPages} 页。"));

@@ -17,21 +17,6 @@ public partial class Desk
     Section returnSection;
     bool switching;
 
-    FrameworkElement ModeControl()
-    {
-        var strip = Line();
-        foreach (bool actual in new[] { false, true })
-        {
-            bool active = live == actual;
-            var label = T(actual ? "本机" : "演示", 13, active ? "Blue" : "Sub", active);
-            var button = Btn(label, () => SwitchMode(actual), actual ? "切换到本机打印" : "切换到模拟队列");
-            button.Background = active ? B("Active") : Brushes.Transparent;
-            button.Padding = new Thickness(12, 3, 12, 3);
-            strip.Children.Add(button);
-        }
-        return Box(strip, new Thickness(2), "Stripe", 8);
-    }
-
     Border Box(UIElement child, Thickness padding = default, string fill = "Surface", double radius = 10) => new()
     {
         Background = B(fill), BorderBrush = B("Line"), BorderThickness = new Thickness(1),
@@ -47,7 +32,7 @@ public partial class Desk
         if (target == Section.Settings) returnSection = section is Section.File or Section.Advanced or Section.About ? Section.Print : section;
         if (target is Section.Advanced or Section.File or Section.About) toolOrigin = section;
         if (section == Section.Advanced) { resumeReview = null; LoadTemplates(); }
-        Title = target == Section.Settings ? "夜印 NightPrint · " + Local("设置") : live ? "夜印 NightPrint · 本机打印" : "夜印 NightPrint · 演示队列";
+        Title = target == Section.Settings ? "夜印 NightPrint · " + Local("设置") : "夜印 NightPrint";
         ResetFit();
         section = target;
         switching = true;

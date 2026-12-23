@@ -15,7 +15,7 @@ namespace NightPrint;
 
 public partial class Desk
 {
-    readonly List<Document> demoQueue = Document.Samples();
+    readonly List<Document> demoQueue = new();
     readonly List<Document> localQueue = new();
     List<Document> docs => live ? localQueue : demoQueue;
     bool live, busy;
@@ -24,7 +24,7 @@ public partial class Desk
 
     void SwitchMode(bool actual)
     {
-        if (busy || live == actual) return;
+        if (!reviewing || busy || live == actual) return;
         FlushSave();
         ForgetRemoval();
         marked.Clear();

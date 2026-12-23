@@ -239,7 +239,7 @@ public partial class Desk
         OpenDialog("打印用量",650);
         var p=new PanelBuilder(this,ContentStack,()=>{});
         p.Heading($"当前队列预计 {docs.Sum(PaperCount)} 张   ·   {docs.Sum(OutputSides)} 面   ·   双面节省 {Math.Max(0,docs.Sum(OutputSides)-docs.Sum(PaperCount))} 张");
-        p.Help("按任务记录统计，已提交不代表已出纸。模拟记录仅在当前会话有效。");
+        p.Help("按任务记录统计，已提交不代表已出纸。");
         var by=Dropdown("统计维度",new[]{"按日","按月","按打印机"});
         var results=new StackPanel();ContentStack.Children.Add(results);
         void Update()
