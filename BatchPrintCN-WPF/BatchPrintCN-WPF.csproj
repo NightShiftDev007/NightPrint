@@ -56,5 +56,6 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
        （Parse*/SearchMatch/LimitRows 等）多为 internal，测试要直取。只加不改，不涉任何运行行为。 -->
   <ItemGroup>
     <InternalsVisibleTo Include="BatchPrintCN.Tests" />
+    <InternalsVisibleTo Include="NightPrint" />
   </ItemGroup>
 </Project>

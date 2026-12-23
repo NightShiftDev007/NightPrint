@@ -41,6 +41,7 @@ namespace BatchPrintCN
         public string EndTime { get; set; }           // "HH:mm"，允许跨零点（22:00–06:00）
         public string Printer { get; set; }           // 空＝用当前默认/上次选择的打印机
         public string TemplateName { get; set; }      // 空＝不套模板（跟随全局参数）
+        public PrintOptions CustomOptions { get; set; }  // 独立配置，与 TemplateName 互斥
         public bool MoveAfterPrint { get; set; }      // 打印后移动到「已完成」子文件夹；默认 false＝保留原文件
         public bool Enabled { get; set; }             // 独立启停
 
@@ -107,7 +108,7 @@ namespace BatchPrintCN
         internal static bool IsValidTime(string hhmm)
         {
             int m;
-            return TryMinute(hhmm, out m);
+            return TryMinute(hhmm, out m) && hhmm.Split(':').Length == 2;
         }
 
         private static bool TryMinute(string hhmm, out int minute)
@@ -129,7 +130,7 @@ namespace BatchPrintCN
         {
             var list = new List<string>();
             if (string.IsNullOrWhiteSpace(types)) return list;
-            foreach (string raw in types.Split(new[] { ';', ',', '\r', '\n', ' ' }, StringSplitOptions.RemoveEmptyEntries))
+            foreach (string raw in types.Split(new[] { ';', ',', '；', '，', '、', '\r', '\n', '\t', ' ' }, StringSplitOptions.RemoveEmptyEntries))
             {
                 string t = raw.Trim().ToLowerInvariant();
                 if (t == "*" || t == "*.*" || t == ".") continue;      // 裸通配符＝不限类型（与留空同一义，不进名单当扩展名）
@@ -138,6 +139,13 @@ namespace BatchPrintCN
                 if (t.Length > 1 && !list.Contains(t)) list.Add(t);
             }
             return list;
+        }
+
+        internal static bool IsIgnoredPath(WatchRule rule, string path)
+        {
+            if (Path.GetFileName(path).StartsWith("~$", StringComparison.Ordinal)) return true;
+            return Path.GetRelativePath(rule.Folder, path).Split(Path.DirectorySeparatorChar)
+                .Contains(DoneFolderName, StringComparer.OrdinalIgnoreCase);
         }
 
         /// <summary>
@@ -173,7 +181,7 @@ namespace BatchPrintCN
             if (fake != null) return fake(path);
             try
             {
-                using (var fs = new FileStream(path, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+                using (var fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.None))
                 { return true; }
             }
             catch (IOException) { return false; }        // 还被写者占用
@@ -302,6 +310,10 @@ namespace BatchPrintCN
         // v1.2.2 修（2026-11-08 拍板）：读缓存——监视页状态列一秒一拍，每拍重读一遍 watch-rules.json 太浪费。
         // 只服务 LoadCached；CachePath 记着缓存是按哪条路径读的（自检换 PathOverride 时旧缓存自动作废），
         // Save 成功即失效（仅 CRUD 后失效的口径）。给调用方的是浅拷贝：列表可以随便 Add/Remove，规则对象共用。
+        private static readonly JsonSerializerOptions JsonOptions = new JsonSerializerOptions
+        {
+            IncludeFields = true, WriteIndented = true, IgnoreReadOnlyProperties = true
+        };
         private static List<WatchRule> _cache;
         private static string _cachePath;
 
@@ -325,7 +337,7 @@ namespace BatchPrintCN
                 {
                     string p = Path0;
                     if (!File.Exists(p)) return new List<WatchRule>();
-                    var dto = JsonSerializer.Deserialize<File0>(File.ReadAllText(p, System.Text.Encoding.UTF8));
+                    var dto = JsonSerializer.Deserialize<File0>(File.ReadAllText(p, System.Text.Encoding.UTF8), JsonOptions);
                     if (dto == null || dto.Rules == null) return new List<WatchRule>();
                     return dto.Rules.Where(r => r != null && !string.IsNullOrWhiteSpace(r.Folder)).ToList();
                 }
@@ -368,7 +380,7 @@ namespace BatchPrintCN
                     Directory.CreateDirectory(Path.GetDirectoryName(p));
                     var dto = new File0 { Version = 1, Rules = rules ?? new List<WatchRule>() };
                     string tmp = p + ".tmp";
-                    File.WriteAllText(tmp, JsonSerializer.Serialize(dto, new JsonSerializerOptions { WriteIndented = true }), new UTF8Encoding(false));
+                    File.WriteAllText(tmp, JsonSerializer.Serialize(dto, JsonOptions), new UTF8Encoding(false));
                     if (File.Exists(p)) File.Replace(tmp, p, null); else File.Move(tmp, p);
                     _cache = null; _cachePath = null;   // v1.2.2 修：CRUD 落盘后缓存失效
                     return true;

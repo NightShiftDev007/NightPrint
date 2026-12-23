@@ -16,3 +16,6 @@
 *.dll     binary
 *.exe     binary
 *.zip     binary
+*.traineddata binary
+*.ttf     binary
+*.isl     text

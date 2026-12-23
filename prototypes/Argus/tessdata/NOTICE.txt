@@ -1,0 +1,19 @@
+PrintPile local OCR components
+
+Tesseract .NET 5.2.0, Copyright 2012-2020 Charles Weld (Apache-2.0)
+https://github.com/charlesw/tesseract
+Tesseract OCR, Copyright the Tesseract contributors (Apache-2.0)
+https://github.com/tesseract-ocr/tesseract
+Native libraries are supplied by the Tesseract 5.2.0 NuGet package.
+Leptonica 1.82.0: see Leptonica-LICENSE.txt.
+
+Unmodified Simplified Chinese and English recognition models (Apache-2.0)
+https://github.com/tesseract-ocr/tessdata_fast/tree/4.1.0
+chi_sim.traineddata  SHA256 a5fcb6f0db1e1d6d8522f39db4e848f05984669172e584e8d76b6b3141e1f730
+eng.traineddata      SHA256 7d4322bd2a7749724879683fc3912cb542f19906c83bcc1a52132556427170b2
+
+Glyphless font used for the invisible searchable text layer
+https://github.com/tesseract-ocr/tessconfigs/blob/main/pdf.ttf
+pdf.ttf              SHA256 c7845420925a23d88ed830a63957b8af85a66a8daf8d9fc90e843673b2ef1a59
+
+See LICENSE for the Apache License, Version 2.0.

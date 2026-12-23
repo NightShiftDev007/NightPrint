@@ -1,4 +1,4 @@
-﻿// This file is part of PrintPile (https://printpile.cn).
+// This file is part of PrintPile (https://printpile.cn).
 //
 // Copyright (C) 2026 the PrintPile developers
 //
@@ -64,10 +64,12 @@ namespace BatchPrintCN
         public static void Init()
         {
             string baseDir = AppContext.BaseDirectory;
+            // The per-user installer and the portable upstream app must not share private queues.
+            bool installedNightPrint = File.Exists(Path.Combine(baseDir, "NightPrint.installed"));
             try
             {
-                Directory.CreateDirectory(Path.Combine(baseDir, "logs"));
-                Portable = true;
+                if (!installedNightPrint) Directory.CreateDirectory(Path.Combine(baseDir, "logs"));
+                Portable = !installedNightPrint;
             }
             catch { Portable = false; }   // 程序目录只读（如 Program Files）
 
@@ -77,7 +79,9 @@ namespace BatchPrintCN
             }
             else
             {
-                Root = AppDataRoot;
+                Root = installedNightPrint
+                    ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "NightPrint")
+                    : AppDataRoot;
             }
 
             LogsDir = Path.Combine(Root, "logs");
@@ -93,7 +97,7 @@ namespace BatchPrintCN
             try { Directory.CreateDirectory(PrintoutDir); } catch { }
             try { Directory.CreateDirectory(ConfigDir); } catch { }
 
-            MigrateLegacyData();
+            if (!installedNightPrint) MigrateLegacyData();
         }
 
         /// <summary>

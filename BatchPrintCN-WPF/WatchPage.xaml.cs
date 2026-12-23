@@ -239,7 +239,7 @@ namespace BatchPrintCN
         // ===== 摘要文字 =====
 
         /// <summary>参数摘要：类型 · 时段(含子文件夹) · 打印机 · 模板 · 打印后（悬浮提示里给逐档全名）。</summary>
-        internal static string ParamsText(WatchRule r)
+        internal static string ParamsText(WatchRule r, string templateLabel = null)
         {
             if (r == null) return "";
             string types = string.IsNullOrWhiteSpace(r.Types) ? L("s.WatchAllTypes") : r.Types.Trim();
@@ -247,7 +247,7 @@ namespace BatchPrintCN
                 : (r.StartTime ?? "") + "–" + (r.EndTime ?? "");
             if (r.IncludeSubfolders) window += " · " + L("s.WatchSub");
             string printer = string.IsNullOrWhiteSpace(r.Printer) ? L("s.WatchPrinterFollow") : r.Printer.Trim();
-            string tpl = string.IsNullOrWhiteSpace(r.TemplateName) ? L("s.WatchTplNone") : r.TemplateName.Trim();
+            string tpl = templateLabel ?? (string.IsNullOrWhiteSpace(r.TemplateName) ? L("s.WatchTplNone") : r.TemplateName.Trim());
             string action = r.MoveAfterPrint ? L("s.WatchMove") : L("s.WatchKeep");
             return string.Join(" · ", new[] { types, window, printer, tpl, action });
         }

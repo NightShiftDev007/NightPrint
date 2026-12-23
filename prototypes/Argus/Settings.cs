@@ -1,0 +1,231 @@
+using System;
+using System.Linq;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
+using System.Windows.Media;
+using BatchPrintCN;
+
+namespace NightPrint;
+
+public partial class Desk
+{
+    void Settings() => Navigate(section == Section.Settings ? returnSection : Section.Settings);
+
+    double settingsOffset;
+    void RenderSettings()
+    {
+        var back = ActionButton("返回", Settings, "\uE72B");
+        var page = PageLayout(Local("设置"), settingWarning ?? Local("更改自动保存在本机"), back);
+        var scroll = new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
+        page.Children.Add(scroll);
+        scroll.ScrollToVerticalOffset(settingsOffset);
+        scroll.ScrollChanged += (_, _) =>
+        {
+            if (scroll.IsVisible) settingsOffset = scroll.VerticalOffset;
+        };
+        var grid = new Grid();
+        scroll.Content = grid;
+        grid.ColumnDefinitions.Add(new ColumnDefinition());
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(14) });
+        grid.ColumnDefinitions.Add(new ColumnDefinition());
+        var left = new StackPanel();
+        var right = new StackPanel();
+        Grid.SetColumn(right, 2);
+        grid.Children.Add(left);
+        grid.Children.Add(right);
+        int matches = 0;
+        void Card(StackPanel target, string glyph, string title, string keys, params UIElement[] rows)
+        {
+            var query = Query.Text.Trim();
+            if (query.Length > 0 && !(title + keys + Local(title) + Local(keys)).Contains(query, StringComparison.OrdinalIgnoreCase)) return;
+            var body = new StackPanel();
+            var heading = Line(I(glyph, 17, "Blue"), new Border { Margin = Pad, Child = T(title, 16, "Ink", true) });
+            heading.Margin = new Thickness(17, 15, 12, 13);
+            body.Children.Add(heading);
+            foreach (var row in rows)
+            {
+                body.Children.Add(new Border { BorderBrush = B("Line"), BorderThickness = new Thickness(0, 1, 0, 0),
+                    Padding = new Thickness(17, 11, 17, 11), Child = row });
+            }
+            var card = Box(body);
+            card.Margin = new Thickness(0, 0, 0, 14);
+            target.Children.Add(card);
+            matches++;
+        }
+
+        var language = Selector(preferences.English ? "English" : "简体中文", new[] { "简体中文", "English" },
+            preferences.English ? 1 : 0, i =>
+            {
+                preferences.English = i == 1;
+                SavePreferences();
+                ApplyTheme();
+            });
+        Card(left, "\uE790", "外观与语言", "主题 深色 浅色 跟随系统 颜色 中文 English language theme " +
+            string.Join(" ", ThemeService.Builtin.Select(t => t.Name)), Swatches(),
+            SettingRow("界面语言", null, language));
+
+        string[] closeOptions = { "每次询问", "最小化到托盘", "退出程序" };
+        var close = Selector(closeOptions[(int)preferences.Close], closeOptions, (int)preferences.Close, i =>
+        {
+            preferences.Close = (CloseBehavior)i;
+            SavePreferences();
+            DrawSection();
+        });
+        Card(left, "\uE7E8", "启动与关闭", "登录 Windows 开机自启动 最小化 托盘 退出 每次询问 startup tray close",
+            SettingRow("开机自启动", "登录 Windows 后启动夜印", Switch(StartsWithWindows(), ChangeStartup)),
+            SettingRow("关闭窗口时", null, close));
+
+        var device = new Button { Height = 34, Background = B("Control"), BorderBrush = B("Line"), VerticalAlignment = Middle };
+        device.HorizontalAlignment = HorizontalAlignment.Stretch;
+        device.HorizontalContentAlignment = HorizontalAlignment.Stretch;
+        device.ToolTip = deviceName;
+        var deviceText = T(deviceName ?? "选择本机打印机");
+        var deviceLabel = new DockPanel();
+        var arrow = I("\uE70D", 11, "Sub");
+        DockPanel.SetDock(arrow, Dock.Right);
+        deviceLabel.Children.Add(arrow);
+        deviceLabel.Children.Add(deviceText);
+        device.Content = deviceLabel;
+        device.Click += (_, _) => PickDeviceAt(device, true);
+        var properties = ActionButton("打印机属性", PrinterProperties, "\uE8A7");
+        properties.IsEnabled = deviceName != null;
+        var devices = new DockPanel();
+        DockPanel.SetDock(properties, Dock.Right);
+        devices.Children.Add(properties);
+        devices.Children.Add(device);
+        var selection = new StackPanel();
+        selection.Children.Add(devices);
+        var note = T("与本机打印队列同步，演示队列单独选择设备。", 12, "Sub");
+        note.Margin = new Thickness(0, 8, 0, 1);
+        note.TextWrapping = TextWrapping.Wrap;
+        selection.Children.Add(note);
+        Card(right, "\uE749", "本机打印机", "打印机属性 设备 默认 printer " + deviceName, selection);
+
+        var folder = new StackPanel();
+        var path = T(OutputFolder, 13, "Sub");
+        path.ToolTip = OutputFolder;
+        var pathBox = Box(path, new Thickness(10, 7, 10, 7), "Control", 6);
+        pathBox.Margin = new Thickness(0, 9, 0, 0);
+        var reset = Tool("\uE777", Local("恢复默认目录"), () => { preferences.Folder = null; SavePreferences(); DrawSection(); }, "Sub", 15);
+        reset.IsEnabled = preferences.Folder != null;
+        folder.Children.Add(SettingRow("默认保存位置", null, Line(reset, ActionButton("浏览", BrowseOutput, "\uE8B7"))));
+        folder.Children.Add(pathBox);
+        Card(right, "\uE8B7", "虚拟打印机", "保存位置 打印前询问 文件夹 Microsoft Print to PDF output folder",
+            folder, SettingRow("打印前询问保存位置", "适用于 Microsoft Print to PDF", Switch(preferences.AskFolder, enabled =>
+            {
+                preferences.AskFolder = enabled;
+                SavePreferences();
+                DrawSection();
+            })));
+
+        bool routed=!reviewing && ManagedVerbs().Length>0;
+        var route=Line(ActionButton("选择类型",()=>PrintVerbSettings(true)),Switch(routed,PrintVerbSettings));
+        Card(left, "\uE8A7", "Windows 集成", "右键 系统打印 接管 资源管理器 context menu print",
+            SettingRow("接管系统右键「打印」", "所选文件类型改为加入本机队列，关闭可恢复",route),
+            SettingRow("加入夜印打印队列", "独立的右键菜单，不改变原打印命令",ActionButton("管理",MenuSettings)));
+
+        Card(right, "\uE8A9", "打印设置", "监视文件夹 自动打印 版面体检 小册子 多版 高级 watch",
+            SettingRow("高级打印", "缩放、纸盒、奇偶页、多版和小册子", ActionButton("调整参数", () => Navigate(Section.Advanced), "\uE76C")),
+            SettingRow("文件夹监视", "按规则处理新文件", ActionButton("监视规则", () => Navigate(Section.Watch), "\uE76C")));
+        Card(left, "\uE946", "关于夜印", "版本 许可 开源 日志 更新 反馈 about logs update",
+            SettingRow("本机日志", "排查转换和打印失败", ActionButton("打开日志目录", () => OpenLocal(AppPaths.LogsDir))),
+            SettingRow("夜印 NightPrint  " + EditionVersion, "基于 PrintPile 二次开发  ·  GNU GPLv3", Line(ActionButton("开源许可", () =>
+                OpenLocal(System.IO.Path.Combine(Environment.SystemDirectory, "notepad.exe"), System.IO.Path.Combine(AppContext.BaseDirectory, "LICENSE"))), ActionButton("关于", () => Navigate(Section.About)))));
+        if (matches == 0)
+        {
+            page.Children.Remove(scroll);
+            page.Children.Add(EmptyPage("\uE721", Local("未找到相关设置"), Local("换个关键词试试"), Local("清除搜索"), Query.Clear));
+        }
+        else if (left.Children.Count == 0) Grid.SetColumn(right, 0);
+    }
+
+    FrameworkElement SettingRow(string title, string hint, FrameworkElement control)
+    {
+        var row = new DockPanel { MinHeight = 34 };
+        DockPanel.SetDock(control, Dock.Right);
+        row.Children.Add(control);
+        var text = new StackPanel { VerticalAlignment = Middle, Margin = new Thickness(0, 0, 8, 0) };
+        text.Children.Add(T(title, 14));
+        if (hint != null)
+        {
+            var caption = T(hint, 12, "Sub");
+            caption.Margin = new Thickness(0, 4, 0, 0);
+            caption.TextWrapping = TextWrapping.Wrap;
+            text.Children.Add(caption);
+        }
+        row.Children.Add(text);
+        return row;
+    }
+
+    FrameworkElement Switch(bool value, Action<bool> changed)
+    {
+        var track = new Border
+        {
+            Width = 40, Height = 21, CornerRadius = new CornerRadius(11),
+            Background = B(value ? "Blue" : "Control"), BorderBrush = B(value ? "Blue" : "Sub"),
+            BorderThickness = new Thickness(1), Padding = new Thickness(3),
+            Child = new Border { Width = 13, Height = 13, Background = B(value ? "Surface" : "Sub"),
+                HorizontalAlignment = value ? HorizontalAlignment.Right : HorizontalAlignment.Left, CornerRadius = new CornerRadius(7) }
+        };
+        var toggle = Btn(track, () => changed(!value), value ? Local("关闭") : Local("开启"));
+        toggle.Padding = new Thickness(4, 5, 4, 5);
+        return toggle;
+    }
+
+    Button Selector(string caption, string[] choices, int index, Action<int> changed)
+    {
+        var label = T(caption, 13);
+        label.Width = 130;
+        label.TextTrimming = TextTrimming.CharacterEllipsis;
+        label.ToolTip = caption;
+        var button = new Button { Content = Line(label, I("\uE70D", 10, "Sub")), Background = B("Control"),
+            BorderBrush = B("Line"), VerticalAlignment = Middle, Height = 34 };
+        button.Click += (_, _) => ShowPicker(button, choices, index, changed, 185, true);
+        return button;
+    }
+
+    UIElement Swatches()
+    {
+        var grid = new UniformGrid { Columns = 3, Rows = 3 };
+        for (int n = 0; n <= ThemeService.Builtin.Count; n++)
+        {
+            int index = n;
+            var item = ThemeService.Builtin[n switch { 0 => 1, 1 or 2 => 0, _ => n - 1 }];
+            bool active = index == theme;
+            var sample = new Grid { Height = 31 };
+            var colors = item.Tokens;
+            sample.Children.Add(new Border { CornerRadius = new CornerRadius(4), Background = B(colors["bg.window"]),
+                BorderBrush = B(colors["border"]), BorderThickness = new Thickness(1) });
+            sample.Children.Add(new Border { Margin = new Thickness(9, 6, 9, 0), Background = B(colors["bg.card"]),
+                CornerRadius = new CornerRadius(3, 3, 0, 0), BorderThickness = new Thickness(1, 1, 1, 0), BorderBrush = B(colors["border"]) });
+            sample.Children.Add(new Border { Width = 21, Height = 5, Margin = new Thickness(16, 0, 0, 6),
+                CornerRadius = new CornerRadius(2), VerticalAlignment = VerticalAlignment.Bottom,
+                HorizontalAlignment = HorizontalAlignment.Left, Background = B(colors["accent"]) });
+            sample.Children.Add(new Border { Width = 32, Height = 3, CornerRadius = new CornerRadius(2),
+                HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top,
+                Margin = new Thickness(16, 11, 0, 0), Background = B(colors["text.primary"]), Opacity = .64 });
+            if (n == 2)
+            {
+                var split = new UniformGrid { Columns = 2 };
+                split.Children.Add(new Border());
+                split.Children.Add(new Border { Background = B("#25282C"), CornerRadius = new CornerRadius(0, 4, 4, 0) });
+                sample.Children.Add(split);
+            }
+            var stack = new StackPanel();
+            stack.Children.Add(sample);
+            var label = T(n == 2 ? "跟随系统" : item.Name, 12, active ? "Blue" : "Ink", active);
+            label.Margin = new Thickness(0, 3, 0, 0);
+            label.TextAlignment = TextAlignment.Center;
+            stack.Children.Add(label);
+            var button = Btn(stack, () => SetTheme(index));
+            button.HorizontalContentAlignment = HorizontalAlignment.Stretch;
+            button.Margin = new Thickness(3);
+            button.Padding = new Thickness(5, 5, 5, 4);
+            button.BorderBrush = B(active ? "Blue" : "Line");
+            button.Background = B(active ? "Active" : "Control");
+            grid.Children.Add(button);
+        }
+        return grid;
+    }
+}

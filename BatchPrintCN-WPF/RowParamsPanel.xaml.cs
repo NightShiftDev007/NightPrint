@@ -55,14 +55,26 @@ namespace BatchPrintCN
             Bind();
         }
 
+        private readonly PrintOptions _defaults;
+        private readonly string _device;
+
+        internal RowParamsPanel(PrintOptions defaults, string device, RowVm row)
+        {
+            InitializeComponent();
+            _defaults = defaults;
+            _device = device;
+            _row = row;
+            Bind();
+        }
+
         private PrintOptions Global
         {
-            get { var h = _owner; return h != null ? h.ActiveOptions : FallbackGlobal; }
+            get { var h = _owner; return h != null ? h.ActiveOptions : _defaults ?? FallbackGlobal; }
         }
 
         private string Printer
         {
-            get { var h = _owner; return h != null ? h.ActivePrinterName : ""; }
+            get { var h = _owner; return h != null ? h.ActivePrinterName : _device ?? ""; }
         }
 
         /// <summary>打开时回填：该行覆盖 → 控件（_loading 期间控件事件不回写，防自激）。</summary>

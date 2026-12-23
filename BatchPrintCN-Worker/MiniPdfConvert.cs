@@ -33,12 +33,19 @@ namespace BatchPrintCN
         }
 
         /// <summary>MiniPdf 静默转换。返回 null=成功，非 null=错误消息。</summary>
-        public static string Export(string inputPath, string outputPath)
+        public static string Export(string inputPath, string outputPath, string[] names = null, int fit = 0)
         {
             try
             {
                 FileLogger.Write("Worker 引擎：MiniPdf（纯托管，无 Office 依赖）");
-                MiniPdf.ConvertToPdf(inputPath, outputPath, null);
+                var options = new MiniPdfConversionOptions { Sheets = names };
+                if (fit != 0)
+                {
+                    options.FitToPage = true;
+                    options.FitToWidth = fit == 2 ? 0 : 1;
+                    options.FitToHeight = fit == 1 ? 0 : 1;
+                }
+                MiniPdf.ConvertToPdf(inputPath, outputPath, options);
                 return File.Exists(outputPath) && new FileInfo(outputPath).Length > 0 ? null : "MiniPdf 导出未生成 PDF 文件。";
             }
             catch (Exception ex)

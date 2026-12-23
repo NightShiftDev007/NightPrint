@@ -52,11 +52,22 @@ namespace BatchPrintCN
 
         /// <summary>本次弹窗里最后套用的模板名；用户随后手动改过任何控件则为 null（供主页规划窗显示）。</summary>
         public string AppliedTemplateName { get; private set; }
+        private int _worksheetFit;
+        internal bool WorksheetFitChosen { get; private set; }
+        internal event Action<int> WorksheetFitChanged;
+
+        internal void SelectWorksheetFit(int fit)
+        {
+            _worksheetFit = fit is >= 0 and <= 3 ? fit : 0;
+            WorksheetFitChosen = true;
+            MarkManualEdit();
+        }
 
         public PrintSettingsPanel(PrintOptions options, string printerName)
         {
             InitializeComponent();
             _opt = options ?? new PrintOptions();
+            _worksheetFit = _opt.WorksheetFit;
             _printerName = printerName;
             foreach (string n in PaperNames) PaperBox.Items.Add(n);
             foreach (int v in PagesValues) PagesBox.Items.Add(v == 1 ? L("s.PsPagesOne") : L("s.PsPagesN").Replace("{0}", v.ToString()));   // V4.2.3 B1-a：版数下拉文案资源化
@@ -329,6 +340,8 @@ namespace BatchPrintCN
             _applying = true;
             try
             {
+                SelectWorksheetFit(src.WorksheetFit);
+                WorksheetFitChanged?.Invoke(_worksheetFit);
                 SimplexRb.IsChecked = src.Duplex == DuplexMode.Simplex;
                 LongEdgeRb.IsChecked = src.Duplex == DuplexMode.LongEdge;
                 ShortEdgeRb.IsChecked = src.Duplex == DuplexMode.ShortEdge;
@@ -421,6 +434,7 @@ namespace BatchPrintCN
 
         private void FillInto(PrintOptions dst)
         {
+            dst.WorksheetFit = _worksheetFit;
             dst.Duplex = Duplex;
             dst.Color = Color;
             dst.Orientation = Orientation;

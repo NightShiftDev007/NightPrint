@@ -31,12 +31,19 @@ namespace BatchPrintCN
         {
             AppPaths.Init();   // V4.1 便携化：Worker 日志也走程序目录\logs\
             string input = null, output = null, kind = "word", engine = "com";
+            string sheets = null;
+            int fit = 0;
             for (int i = 0; i < args.Length; i++)
             {
                 if (args[i] == "--in" && i + 1 < args.Length) input = args[i + 1];
                 else if (args[i] == "--out" && i + 1 < args.Length) output = args[i + 1];
                 else if (args[i] == "--kind" && i + 1 < args.Length) kind = args[i + 1];
                 else if (args[i] == "--engine" && i + 1 < args.Length) engine = args[i + 1];
+                else if (args[i] == "--sheets" && i + 1 < args.Length) sheets = args[++i];
+                else if (args[i] == "--fit" && i + 1 < args.Length)
+                {
+                    if (!int.TryParse(args[++i], out fit) || fit < 0 || fit > 3) return 2;
+                }
             }
 
             FileLogger.Write("Worker 启动：" + string.Join(" ", args));
@@ -55,13 +62,17 @@ namespace BatchPrintCN
                 if (wantMiniPdf && MiniPdfConvert.CanHandle(input))
                 {
                     engineName = "minipdf";
-                    err = MiniPdfConvert.Export(input, output);
+                    err = MiniPdfConvert.Export(input, output,
+                        sheets == null ? null : System.Text.Json.JsonSerializer.Deserialize<string[]>(sheets), fit);
                 }
                 else
                 {
                     if (wantMiniPdf) FileLogger.Write("引擎：COM(回退)——MiniPdf 不支持 " + ext + " 老格式，回退本机 Office/WPS。");
                     engineName = OfficeExport.ProbeEngineToken(kind);
-                    err = OfficeExport.Export(input, output, kind);
+                    err = kind == "excel" && (sheets != null || ext == ".xls" || ext == ".ods")
+                        ? OfficeExport.ExportExcel(input, output, sheets == null ? null : System.Text.Json.JsonSerializer.Deserialize<string[]>(sheets), fit,
+                            names => Console.Out.WriteLine("SHEETS=" + System.Text.Json.JsonSerializer.Serialize(names)))
+                        : OfficeExport.Export(input, output, kind);
                 }
                 // 45 号·改2：把"实际用了哪家"回报给主程序（一行机器可读输出，主程序读进作业摘要行；
                 // 真正选程序的判断仍在 OfficeExport 内部，这里只是同一份探测名单的只读复述）

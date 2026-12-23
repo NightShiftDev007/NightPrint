@@ -1,0 +1,32 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <OutputType>WinExe</OutputType>
+    <Version>1.0.0</Version>
+    <AssemblyVersion>1.0.0.0</AssemblyVersion>
+    <FileVersion>1.0.0.0</FileVersion>
+    <Product>夜印 NightPrint</Product>
+    <Company>NightShiftDev007</Company>
+    <Description>基于 PrintPile 二次开发的批量打印工具，界面灵感来自 Argus。</Description>
+    <ApplicationIcon>..\..\BatchPrintCN-WPF\app.ico</ApplicationIcon>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\BatchPrintCN.Core\BatchPrintCN.Core.csproj" />
+    <ProjectReference Include="..\..\BatchPrintCN-Worker\BatchPrintCN-Worker.csproj" />
+    <ProjectReference Include="..\..\BatchPrintCN-WPF\BatchPrintCN-WPF.csproj" />
+    <PackageReference Include="WPF-UI" Version="4.3.0" />
+    <Content Include="PDFsharp-LICENSE.txt" CopyToOutputDirectory="PreserveNewest" />
+    <PackageReference Include="Tesseract" Version="5.2.0" GeneratePathProperty="true" ExcludeAssets="build" />
+    <Content Include="$(PkgTesseract)\x64\*.dll" Link="x64\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <Content Include="tessdata\*" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <PackageReference Include="PDFsharp" Version="6.2.4" />
+    <PackageReference Include="System.Security.Cryptography.Pkcs" Version="8.0.2" />
+  </ItemGroup>
+  <!-- Reuse controls and services from PrintPile.dll, without shipping a second UI entry point. -->
+  <Target Name="ExcludeOtherAppHost" AfterTargets="ComputeFilesToPublish">
+    <ItemGroup>
+      <ResolvedFileToPublish Remove="@(ResolvedFileToPublish)" Condition="'%(ResolvedFileToPublish.RelativePath)' == 'PrintPile.exe' Or '%(ResolvedFileToPublish.RelativePath)' == 'PrintPile.deps.json' Or '%(ResolvedFileToPublish.RelativePath)' == 'PrintPile.runtimeconfig.json'" />
+    </ItemGroup>
+  </Target>
+</Project>

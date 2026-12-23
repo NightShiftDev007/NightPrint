@@ -102,6 +102,8 @@ namespace BatchPrintCN
             try
             {
                 app.Visible = false;
+                // Never execute document macros when preparing a local preview.
+                try { app.AutomationSecurity = 3; } catch { }
                 if (r.SetDisplayAlerts) { try { app.DisplayAlerts = r.DisplayAlertsValue; } catch { } }
                 doc = r.Open(app, input);
                 r.Export(doc, output);
@@ -130,14 +132,31 @@ namespace BatchPrintCN
                 Open = (app, inFile) => app.Documents.Open(inFile, ReadOnly: true),
                 Export = (doc, outPath) =>
                 {
-                    try { doc.ExportAsFixedFormat(outPath, 17); }   // wdExportFormatPDF = 17
-                    catch { doc.SaveAs2(outPath, 17); }             // 兼容无 ExportAsFixedFormat 的 WPS 版本
+                    // Request the final document, not the review balloons. Only use
+                    // document properties on this read-only instance, never app.Options.
+                    if (Path.GetExtension(input).Equals(".doc", StringComparison.OrdinalIgnoreCase) ||
+                        Path.GetExtension(input).Equals(".docx", StringComparison.OrdinalIgnoreCase))
+                    {
+                        try { doc.PrintRevisions = false; } catch { }
+                        try { doc.ShowRevisions = false; } catch { }
+                        try
+                        {
+                            // wdExportFormatPDF, print quality, all pages, wdExportDocumentContent.
+                            doc.ExportAsFixedFormat(outPath, 17, false, 0, 0, 1, 1, 0);
+                            if (OutputOk(outPath)) return;
+                        }
+                        catch { } // Older WPS only supports the short signature.
+                    }
+                    try { doc.ExportAsFixedFormat(outPath, 17); }
+                    catch { doc.SaveAs2(outPath, 17); }
                 },
                 Close = doc => doc.Close(false)
             }, input, output);
         }
 
-        public static string ExportExcel(string input, string output)
+        public static string ExportExcel(string input, string output) => ExportExcel(input, output, null, 0);
+
+        public static string ExportExcel(string input, string output, string[] names, int fit, Action<string[]> visibleSheets = null)
         {
             return ExportWithCom(new ComRecipe
             {
@@ -150,11 +169,58 @@ namespace BatchPrintCN
                 Open = (app, inFile) => app.Workbooks.Open(inFile, ReadOnly: true, UpdateLinks: 0),
                 Export = (doc, outPath) =>
                 {
+                    // Changes live only in the read-only workbook, which is closed without saving.
+                    if (names != null || fit != 0 || visibleSheets != null)
+                          ConfigureWorksheets(doc, names, fit, visibleSheets);
                     try { doc.ExportAsFixedFormat(0, outPath); }    // xlTypePDF = 0
                     catch { doc.SaveAs(outPath, 57); }              // xlTypePDF = 57（SaveAs 变体）
                 },
                 Close = doc => doc.Close(false)
             }, input, output);
+        }
+
+        private static void ConfigureWorksheets(dynamic workbook, string[] names, int fit, Action<string[]> visibleSheets)
+        {
+            if (fit < 0 || fit > 3) throw new ArgumentOutOfRangeException(nameof(fit));
+            var selected = names == null ? null : new System.Collections.Generic.HashSet<string>(names, StringComparer.OrdinalIgnoreCase);
+            var visible = new System.Collections.Generic.List<string>();
+            int included = 0;
+            dynamic sheets = workbook.Sheets;
+            try
+            {
+                int count = sheets.Count;
+                for (int i = 1; i <= count; i++)
+                {
+                    dynamic sheet = sheets[i];
+                    try
+                    {
+                        if ((int)sheet.Visible != -1) continue;
+                        string name = (string)sheet.Name;
+                        visible.Add(name);
+                        if (selected != null && !selected.Contains(name))
+                        {
+                            sheet.Visible = 0;
+                            if ((int)sheet.Visible == -1) throw new InvalidOperationException("无法排除未选工作表。");
+                            continue;
+                        }
+                        included++;
+                        if (fit == 0) continue;
+                        dynamic setup = sheet.PageSetup;
+                        try
+                        {
+                            setup.Zoom = false;
+                            setup.FitToPagesWide = fit == 2 ? (object)false : 1;
+                            setup.FitToPagesTall = fit == 1 ? (object)false : 1;
+                        }
+                        finally { Release(setup); }
+                    }
+                    finally { Release(sheet); }
+                }
+                visibleSheets?.Invoke(visible.ToArray());
+                if (included == 0 || (selected != null && included != selected.Count))
+                    throw new InvalidOperationException("所选工作表与文件不一致，请重新添加文件。");
+            }
+            finally { Release(sheets); }
         }
 
         public static string ExportPpt(string input, string output)

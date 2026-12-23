@@ -3,6 +3,8 @@ bin/
 obj/
 .vs/
 publish/
+/artifacts/
+*_wpftmp.csproj
 
 # 会话与本地工具残留
 .mimosa/

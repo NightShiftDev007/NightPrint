@@ -1,0 +1,16 @@
+夜印 NightPrint
+https://github.com/NightShiftDev007/NightPrint
+
+基于 PrintPile（https://github.com/xmmtr/printpile）二次开发。
+界面设计灵感来自 Argus。本项目由 NightShiftDev007 独立维护。
+原始版权与许可见 NOTICE 和 LICENSE。二次开发部分沿用 GNU GPL v3。
+版本号与更新渠道独立于上游。安装版数据位于 %LOCALAPPDATA%\NightPrint。
+
+The source code for this version is available from the matching release tag:
+https://github.com/NightShiftDev007/NightPrint/releases
+
+This distribution includes PDFsharp, WPF UI, MiniPdf, Tesseract, Leptonica,
+PDFium, SQLite, Serilog and the Microsoft .NET 8 Windows Desktop runtime.
+See the accompanying license files, licenses directory and tessdata notices.
+Installer built with Inno Setup. Simplified Chinese installer translation:
+https://github.com/kira-96/Inno-Setup-Chinese-Simplified-Translation

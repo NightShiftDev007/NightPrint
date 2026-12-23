@@ -113,13 +113,49 @@ namespace BatchPrintCN
     /// </summary>
     public static class PdfRaster
     {
-        public static PageRaster Rasterize(string pdfPath, int pageIndex, double dpi)
+        [DllImport("pdfium.dll", CallingConvention = CallingConvention.Cdecl)]
+        static extern IntPtr FPDFText_LoadPage(IntPtr page);
+        [DllImport("pdfium.dll", CallingConvention = CallingConvention.Cdecl)]
+        static extern int FPDFText_CountChars(IntPtr text);
+        [DllImport("pdfium.dll", CallingConvention = CallingConvention.Cdecl)]
+        static extern int FPDFText_GetText(IntPtr text, int start, int count, [Out] ushort[] buffer);
+        [DllImport("pdfium.dll", CallingConvention = CallingConvention.Cdecl)]
+        static extern void FPDFText_ClosePage(IntPtr text);
+
+        // Keep an empty page distinct from a failed read. Callers serialize PDFium access.
+        public static string PageText(string path, int index, string password = null)
+        {
+            IntPtr doc = PdfiumNative.LoadDocument(path, password);
+            if (doc == IntPtr.Zero) throw new IOException("无法打开 PDF。");
+            IntPtr page = IntPtr.Zero, text = IntPtr.Zero;
+            try
+            {
+                page = PdfiumNative.LoadPage(doc, index);
+                if (page == IntPtr.Zero || (text = FPDFText_LoadPage(page)) == IntPtr.Zero)
+                    throw new IOException($"无法读取第 {index + 1} 页文字层。");
+                int count = FPDFText_CountChars(text);
+                if (count == 0) return string.Empty;
+                if (count < 0 || count > 4000000) throw new IOException("PDF 文字层长度异常。");
+                var buffer = new ushort[2 * count + 1];
+                int read = FPDFText_GetText(text, 0, count, buffer);
+                if (read <= 0 || read > buffer.Length) throw new IOException("读取 PDF 文字层失败。");
+                return new string(MemoryMarshal.Cast<ushort, char>(buffer.AsSpan(0, read - 1))).Replace("\0", "").Trim();
+            }
+            finally
+            {
+                if (text != IntPtr.Zero) FPDFText_ClosePage(text);
+                if (page != IntPtr.Zero) PdfiumNative.ClosePage(page);
+                PdfiumNative.CloseDocument(doc);
+            }
+        }
+
+        public static PageRaster Rasterize(string pdfPath, int pageIndex, double dpi, string password = null)
         {
             if (string.IsNullOrEmpty(pdfPath) || !File.Exists(pdfPath)) return null;
             IntPtr doc = IntPtr.Zero;
             try
             {
-                doc = PdfiumNative.LoadDocument(pdfPath);
+                doc = PdfiumNative.LoadDocument(pdfPath, password);
                 if (doc == IntPtr.Zero) return null;
                 IntPtr page = PdfiumNative.LoadPage(doc, pageIndex);
                 if (page == IntPtr.Zero) return null;
@@ -145,14 +181,14 @@ namespace BatchPrintCN
         /// 只取某一页的页面框尺寸（pt），不出图——预览要先按可视区算"适合页面"的比例，
         /// 再按那个比例渲染一次，避免先按 100% 白画一遍。
         /// </summary>
-        public static bool PageSize(string pdfPath, int pageIndex, out double widthPt, out double heightPt)
+        public static bool PageSize(string pdfPath, int pageIndex, out double widthPt, out double heightPt, string password = null)
         {
             widthPt = 0; heightPt = 0;
             if (string.IsNullOrEmpty(pdfPath) || !File.Exists(pdfPath)) return false;
             IntPtr doc = IntPtr.Zero;
             try
             {
-                doc = PdfiumNative.LoadDocument(pdfPath);
+                doc = PdfiumNative.LoadDocument(pdfPath, password);
                 if (doc == IntPtr.Zero) return false;
                 IntPtr page = PdfiumNative.LoadPage(doc, pageIndex);
                 if (page == IntPtr.Zero) return false;
@@ -173,13 +209,13 @@ namespace BatchPrintCN
         }
 
         /// <summary>页数（打不开返回 0，调用方按"渲染不出来"处理，不谎报）。</summary>
-        public static int PageCount(string pdfPath)
+        public static int PageCount(string pdfPath, string password = null)
         {
             if (string.IsNullOrEmpty(pdfPath) || !File.Exists(pdfPath)) return 0;
             IntPtr doc = IntPtr.Zero;
             try
             {
-                doc = PdfiumNative.LoadDocument(pdfPath);
+                doc = PdfiumNative.LoadDocument(pdfPath, password);
                 return doc == IntPtr.Zero ? 0 : PdfiumNative.GetPageCount(doc);
             }
             catch { return 0; }
@@ -370,13 +406,13 @@ namespace BatchPrintCN
         /// <summary>
         /// 只读扫描。任何异常都收敛成 Scanned=false 的结论——检测失败不能影响打印，也不能谎报"没有超界"。
         /// </summary>
-        public static OverflowScan Scan(string pdfPath)
+        public static OverflowScan Scan(string pdfPath, string password = null)
         {
             if (string.IsNullOrEmpty(pdfPath) || !File.Exists(pdfPath)) return OverflowScan.Fail("文件不存在");
             IntPtr doc = IntPtr.Zero;
             try
             {
-                doc = PdfiumNative.LoadDocument(pdfPath);
+                doc = PdfiumNative.LoadDocument(pdfPath, password);
                 if (doc == IntPtr.Zero) return OverflowScan.Fail("无法打开 PDF（错误码 " + PdfiumNative.GetLastError() + "）");
                 var r = new OverflowScan { Scanned = true, PageCount = PdfiumNative.GetPageCount(doc) };
                 int upto = Math.Min(r.PageCount, OverflowScan.MaxPages);

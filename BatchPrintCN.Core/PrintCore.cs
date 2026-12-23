@@ -38,6 +38,8 @@ namespace BatchPrintCN
         public bool FitToPage = true;
         public int ScalePercent = 100;
         public int PagesPerSheet = 1;
+        // Applied when converting a workbook, independently of PDF page scaling.
+        public int WorksheetFit = 0;
 
         // F6（V4.3）：打印参数全集——全部带默认值 = 现状行为；旧模板缺字段时反序列化取默认
         public PageParityMode PageParity = PageParityMode.All;   // 奇偶页（默认全部）
@@ -187,6 +189,11 @@ namespace BatchPrintCN
         public int Copies { get; set; } = 1;
         public string RangeText { get; set; }
         public int[] PageIndexes { get; set; }
+        // Clockwise rotation of the rendered page inside the selected paper orientation.
+        public int RotationDegrees { get; set; }
+        public string[] WorksheetNames { get; set; }
+        public string[] VisibleSheets { get; internal set; }
+        public int WorksheetFit { get; set; }
         public string DisplayName { get; set; }   // 打印队列/日志显示名；为 null 时回退 Name
         /// <summary>F5（V4.4）：该文件自己的参数覆盖（null = 全跟随全局）。份数/页码仍走 Copies/RangeText 两列，
         /// 由 UI 在启动打印前按 EffectiveOptions.Copies/RangeText 合并写入。</summary>
@@ -498,7 +505,8 @@ namespace BatchPrintCN
                     Kind = DocKind.Pdf,
                     Copies = Math.Max(1, job.Copies),
                     RangeText = job.RangeText,   // 全角/半角标点由 pdfium 的 ParseRange 统一解析（兼容 1，3-5）
-                    PageIndexes = null,
+                    PageIndexes = job.PageIndexes,
+                    RotationDegrees = job.RotationDegrees,
                     DisplayName = job.Name,      // R1：打印队列/日志显示原文件名（而非 office-<GUID>.pdf）
                     Diag = new PrintDiagnostics { Silent = true },   // 45 号·改2：内层通道不再重复打体检行与作业摘要行
                 };
@@ -628,6 +636,13 @@ namespace BatchPrintCN
                 psi.ArgumentList.Add("--out"); psi.ArgumentList.Add(outPath);
                 psi.ArgumentList.Add("--kind"); psi.ArgumentList.Add(kind);
                 psi.ArgumentList.Add("--engine"); psi.ArgumentList.Add(actual);
+                if (job.Kind == DocKind.Excel && (job.WorksheetNames != null || job.WorksheetFit != 0))
+                {
+                    psi.ArgumentList.Add("--sheets");
+                    psi.ArgumentList.Add(System.Text.Json.JsonSerializer.Serialize(job.WorksheetNames));
+                    psi.ArgumentList.Add("--fit");
+                    psi.ArgumentList.Add(job.WorksheetFit.ToString(System.Globalization.CultureInfo.InvariantCulture));
+                }
                 var sw = System.Diagnostics.Stopwatch.StartNew();
                 string engineName = null;
                 using (Process p = Process.Start(psi))
@@ -646,7 +661,18 @@ namespace BatchPrintCN
                         return null;
                     }
                     try { engineName = OfficeExport.EngineDisplayName(WorkerEngineName(stdout.Result)); } catch { }
+                    if (job.Kind == DocKind.Excel && p.ExitCode == 0)
+                    {
+                        string metadata = stdout.Result.Split('\n').FirstOrDefault(line => line.StartsWith("SHEETS=", StringComparison.Ordinal));
+                        if (metadata != null) job.VisibleSheets = System.Text.Json.JsonSerializer.Deserialize<string[]>(metadata.Substring(7));
+                    }
                     log("转换子进程退出码：" + p.ExitCode);
+                    if (p.ExitCode != 0)
+                    {
+                        try { File.Delete(outPath); } catch { }
+                        log("文档转换失败，请检查源文件是否加密，以及本机是否安装对应的 Office 或 WPS 组件。");
+                        return null;
+                    }
                 }
                 sw.Stop();
                 bool made = File.Exists(outPath) && new FileInfo(outPath).Length > 0;
@@ -745,6 +771,7 @@ namespace BatchPrintCN
             var records = new List<PrintRecord>();
             foreach (PrintJob job in jobs)
             {
+                BeforeJob?.Invoke();
                 if (CancelRequested) { _log("已由用户请求停止，剩余任务不再发送。"); break; }
                 string actualEngine = ActualEngine(job);
                 var rec = new PrintRecord
@@ -836,11 +863,22 @@ namespace BatchPrintCN
             return OfficeComPrinter.ResolveEngine(ConverterEngine, job.FilePath);
         }
 
+        // Desktop clients may provide a physical-side renderer shared by print, preview and export.
+        // Worker-only and legacy callers retain the built-in PDF/image pipeline.
+        public Func<PrintDocument, PrintJob, int> RenderJob { get; set; }
+        public Action BeforeJob { get; set; }
+
         private int PrintOne(PrintJob job)
         {
             _eff = EffectiveOptions.Resolve(_opt, job.Override);   // F5（V4.4）：本文件的生效参数（无覆盖即全局实例本身）
             try
             {
+                if (RenderJob != null && (job.Kind == DocKind.Pdf || job.Kind == DocKind.Image))
+                {
+                    using var document = new PrintDocument { DocumentName = job.DisplayName ?? job.Name };
+                    ApplyPrinter(document, job);
+                    return RenderJob(document, job);
+                }
                 switch (job.Kind)
                 {
                     case DocKind.Pdf:

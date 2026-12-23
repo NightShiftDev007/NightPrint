@@ -1,12 +1,12 @@
 # 贡献指南
 
-感谢你愿意参与 PrintPile。无论是报 Bug、提建议还是改代码，都请先读这份说明。
+感谢你愿意参与 夜印 NightPrint。无论是报 Bug、提建议还是改代码，都请先读这份说明。
 
 ## 报告问题
 
 1. 先在 [Issues](../../issues) 里搜一下，避免重复。
 2. 使用 **Bug 报告** 模板，尽量写清：
-   - 版本（如 1.2.1 / Win7 1.3.0）
+   - 版本（如 1.0.0）
    - Windows 版本（Win7 SP1 / Win10 / Win11，32 位还是 64 位）
    - 打印机型号与驱动
    - 复现步骤、期望结果、实际结果
@@ -30,14 +30,14 @@
 2. 构建环境：Windows 10/11 x64 ＋ **.NET 8 SDK**；Office 文档转换需要本机安装 Microsoft Office 或 WPS。
 3. 代码风格跟随现有代码：C# / XAML 保持现有命名与注释密度，不改无关文件，不做大范围格式化。
 4. 提交信息用 `type: summary` 形式，例如：
-   - `fix: 修复 Win7 下 txt 打印乱码`
+   - `fix: 修复 txt 打印乱码`
    - `feat: 监视文件夹支持子目录`
    - `docs: 补充构建说明`
 5. 提交前至少跑通：
    ```bat
-   dotnet build BatchPrintCN.sln -c Release
+   dotnet build prototypes/NightPrint.sln -c Release
    ```
-   涉及主程序行为时，运行对应的自检（`--selftest` / `--themetest` 等，按改动范围选择）。
+   涉及主程序行为时，运行[离线回归测试](prototypes/Argus/README.md#离线验证)。
 6. 发 PR，写清改了什么、怎么验证、有没有已知限制。
 
 ## 许可证

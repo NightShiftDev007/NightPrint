@@ -1,6 +1,10 @@
 # 更新日志
 
-格式参考 Keep a Changelog；日期为发布日。
+## 夜印 NightPrint 1.0.0
+
+基于 PrintPile 1.2.2 二次开发，界面设计灵感来自 Argus。首个独立版本加入 WPF 桌面工作区、打印工具箱、整套与跨文件拼版、页面编辑、离线 OCR、PDF 导出、任务恢复、设备分配和 Windows 右键菜单。
+
+下方保留上游 PrintPile 原版更新记录。
 
 ## 主线（Windows 10 / 11）
 

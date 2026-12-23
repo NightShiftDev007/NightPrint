@@ -1120,7 +1120,7 @@ namespace BatchPrintCN
         }
 
         private static DrawingBrush _hatch;
-        private static Brush HatchBrush()
+        internal static Brush HatchBrush()
         {
             if (_hatch != null) return _hatch;
             var pen = new Pen(new SolidColorBrush(Color.FromArgb(0xE6, 0xD9, 0x53, 0x4F)), 2.2);

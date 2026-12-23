@@ -174,6 +174,7 @@ namespace BatchPrintCN
                             e.PageSettings.Landscape = landscape;   // 双保险
                             using (Bitmap bmp = pdf.RenderPage(pageIndex, 300f))
                             {
+                                RotateContent(bmp, job.RotationDegrees);
                                 Rectangle rect = ApplyScaleMode(FitTo(e.MarginBounds, bmp.Width, bmp.Height, landscape), bmp.Size, 300f, e.MarginBounds);
                                 DrawPage(e.Graphics, bmp, rect);
                             }
@@ -207,6 +208,7 @@ namespace BatchPrintCN
                                 int r = i / cols;
                                 using (Bitmap bmp = pdf.RenderPage(pages[logical], 200f))
                                 {
+                                    RotateContent(bmp, job.RotationDegrees);
                                     Rectangle cell = new Rectangle(e.MarginBounds.X + c * cellW, e.MarginBounds.Y + r * cellH, cellW, cellH);
                                     Rectangle inner = new Rectangle(cell.X + 6, cell.Y + 6, Math.Max(1, cell.Width - 12), Math.Max(1, cell.Height - 12));
                                     Rectangle rect = ApplyScaleMode(FitTo(inner, bmp.Width, bmp.Height, bmp.Width > bmp.Height), bmp.Size, 200f, inner);
@@ -223,6 +225,18 @@ namespace BatchPrintCN
             return totalPages;
         }
 
+        private static void RotateContent(Image image, int degrees)
+        {
+            if (degrees == 0) return;
+            image.RotateFlip(degrees switch
+            {
+                90 => RotateFlipType.Rotate90FlipNone,
+                180 => RotateFlipType.Rotate180FlipNone,
+                270 => RotateFlipType.Rotate270FlipNone,
+                _ => throw new ArgumentOutOfRangeException(nameof(degrees))
+            });
+        }
+
         private int PrintImage(PrintJob job)
         {
             if (E.PagesPerSheet > 1) _log("提示：图片按单页打印；每页版数仅对 PDF 多页文档生效。");
@@ -233,6 +247,7 @@ namespace BatchPrintCN
                 bool painted = false;
                 using (var img = Image.FromFile(job.FilePath))
                 {
+                    RotateContent(img, job.RotationDegrees);
                     bool landscape = UseLandscape(new SizeF(img.Width, img.Height));
                     doc.QueryPageSettings += (s, e) => e.PageSettings.Landscape = landscape;
                     doc.PrintPage += (s, e) =>
@@ -279,7 +294,7 @@ namespace BatchPrintCN
         }
 
         // 拼版网格（纯函数）：n → 列×行＋横竖。v1.2.2 修：private → internal，白名单矩阵用例直测（经 InternalsVisibleTo）。
-        internal static void ComputeGrid(int n, out int cols, out int rows, out bool landscape)
+        public static void ComputeGrid(int n, out int cols, out int rows, out bool landscape)
         {
             switch (n)
             {
