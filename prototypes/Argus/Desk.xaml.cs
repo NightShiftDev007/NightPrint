@@ -202,6 +202,7 @@ public partial class Desk : Window
         }
         // Let native dropdowns handle Esc before cancelling the whole editor.
         if (e.Key == Key.Escape && Keyboard.FocusedElement is ComboBox { IsDropDownOpen: true }) return;
+        if (e.Key==Key.F1) { ShortcutGuide(); e.Handled=true; return; }
         if (section == Section.Print && Keyboard.Modifiers == ModifierKeys.Control && e.Key == Key.P)
         {
             if (docs.Any(d => d.Included) || pageDraftChanged) PrintDialog();

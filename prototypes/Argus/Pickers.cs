@@ -104,7 +104,7 @@ public partial class Desk
         Canvas.SetTop(menu, below ? down : Math.Max(10, origin.Y - menu.DesiredSize.Height - 7));
         var offset = new TranslateTransform();
         menu.RenderTransform = offset;
-        offset.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(below ? -5 : 6, 0, TimeSpan.FromMilliseconds(115))
+        if(preferences.Animations) offset.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(below ? -5 : 6, 0, TimeSpan.FromMilliseconds(115))
             { EasingFunction = new QuadraticEase { EasingMode = EasingMode.EaseOut } });
         KeyboardNavigation.SetTabNavigation(menu, KeyboardNavigationMode.Cycle);
     }

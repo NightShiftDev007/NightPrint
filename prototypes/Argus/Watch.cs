@@ -447,7 +447,7 @@ public partial class Desk
             {
                 history.Insert(0, new Entry(DateTime.Now, Path.GetFileName(path), printerName ?? "未选择打印机", 0, 1, 0,
                     rule.Display, "失败", false, note, Path.GetDirectoryName(path)));
-                SaveRecords("desktop-history", history.Where(x => !x.Simulated && !x.Imported));
+                PersistRecords();
             }
             else
             {

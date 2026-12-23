@@ -142,7 +142,6 @@ public partial class Desk
             }
         }
         catch (Exception ex) { EndWork(); Message("打印检查未通过", ex.Message); return; }
-        bool ask = preferences.AskFolder;
         if (name.Contains("Microsoft Print to PDF", StringComparison.OrdinalIgnoreCase))
         {
             string output = OutputFolder;
@@ -152,8 +151,6 @@ public partial class Desk
                 if (Directory.Exists(output)) folder.InitialDirectory = output;
                 if (folder.ShowDialog(this) != true) return;
                 output = folder.FolderName;
-                preferences.Folder = output;
-                SavePreferences();
             }
             options.PrintoutDirectory = output;
         }
@@ -162,12 +159,6 @@ public partial class Desk
         if (options.PrintoutDirectory != null)
         {
             Note("PDF 保存位置  " + options.PrintoutDirectory);
-            if (ask)
-            {
-                var reuse = new CheckBox { Content = "以后使用此目录，不再询问", Margin = new Thickness(0, 0, 0, 8) };
-                reuse.Click += (_, _) => ask = reuse.IsChecked != true;
-                ContentStack.Children.Add(reuse);
-            }
         }
         NoteHiddenSelections(selected);
         ShowPlan(selected);
@@ -176,7 +167,6 @@ public partial class Desk
         DialogFooter.Children.Add(ActionButton("返回检查", CloseDialog));
         Finish("确认打印", () =>
         {
-            if (ask != preferences.AskFolder) { preferences.AskFolder = ask; SavePreferences(); }
             SubmitLocal(name, selected, options);
         });
     }

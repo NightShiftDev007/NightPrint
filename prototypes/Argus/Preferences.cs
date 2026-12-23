@@ -17,12 +17,17 @@ public partial class Desk
         public System.Collections.Generic.Dictionary<string,DeviceProfile> Profiles {get;set;}=new();
         public bool SetupDone {get;set;}
         public bool AllowAi {get;set;}
-        public string DataFolder {get;set;}
-        public string HistoryFolder {get;set;}
+        public string StorageRoot {get;set;}
+        public bool StartInTray {get;set;}
+        public bool Animations {get;set;}=true;
+        public bool Notifications {get;set;}=true;
+        public bool AlwaysOnTop {get;set;}
+        public int RetentionDays {get;set;}
+        public int RetentionMb {get;set;}
+        public bool RememberQueue {get;set;}=true;
         public int Theme { get; set; }
         public bool English { get; set; }
         public string Printer { get; set; }
-        public string Folder { get; set; }
         public bool AskFolder { get; set; } = true;
         public CloseBehavior Close { get; set; } = CloseBehavior.Exit;
     }
@@ -30,8 +35,8 @@ public partial class Desk
     Preferences preferences = new();
     bool reviewing, exitRequested;
     string settingWarning;
-    string OutputFolder => string.IsNullOrWhiteSpace(preferences.Folder) ? AppPaths.PrintoutDir : preferences.Folder;
-    static string PreferencePath => Path.Combine(AppPaths.ConfigDir, "desktop-settings.json");
+    string OutputFolder => AppPaths.PrintoutDir;
+    static string PreferencePath => AppPaths.ProfilePath;
 
     void LoadPreferences(bool review)
     {
@@ -47,7 +52,6 @@ public partial class Desk
                 SettingsService.Load();
                 preferences.Printer = SettingsService.LastPrinter;
                 preferences.AskFolder = SettingsService.AskPrintoutEveryTime;
-                preferences.Folder = SettingsService.PrintoutDirectory;
                 preferences.Close = SettingsService.CloseBehavior;
                 preferences.English = SettingsService.Language == AppLanguage.EnUS;
                 int index = ThemeService.Builtin.FindIndex(t => t.Name == SettingsService.ThemeName);
@@ -128,10 +132,13 @@ public partial class Desk
     const string StartupKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
     const string StartupName = "NightPrint";
     static string DesktopPath => Path.Combine(AppContext.BaseDirectory, "NightPrint.exe");
+    static bool IsOurStartup(string value) =>
+        string.Equals(value,$"\"{DesktopPath}\"",StringComparison.OrdinalIgnoreCase) ||
+        string.Equals(value,$"\"{DesktopPath}\" --startup",StringComparison.OrdinalIgnoreCase);
     static void RemoveOwnStartup()
     {
         using var key = Registry.CurrentUser.OpenSubKey(StartupKey, writable:true);
-        if (string.Equals(key?.GetValue(StartupName) as string, $"\"{DesktopPath}\"",StringComparison.OrdinalIgnoreCase))
+        if (IsOurStartup(key?.GetValue(StartupName) as string))
             key.DeleteValue(StartupName, false);
     }
 
@@ -141,7 +148,7 @@ public partial class Desk
         try
         {
             using var key = Registry.CurrentUser.OpenSubKey(StartupKey);
-            return string.Equals(key?.GetValue(StartupName) as string, $"\"{DesktopPath}\"", StringComparison.OrdinalIgnoreCase);
+            return IsOurStartup(key?.GetValue(StartupName) as string);
         }
         catch { return false; }
     }
@@ -150,7 +157,7 @@ public partial class Desk
     {
         if (!enable) { RemoveOwnStartup(); return; }
         using var key = Registry.CurrentUser.CreateSubKey(StartupKey);
-        key.SetValue(StartupName, $"\"{DesktopPath}\"");
+        key.SetValue(StartupName, $"\"{DesktopPath}\" --startup");
     }
 
     void ChangeStartup(bool enable)
@@ -162,16 +169,6 @@ public partial class Desk
             settingWarning = null;
         }
         catch (Exception ex) { settingWarning = "无法修改启动项  " + ex.Message; }
-        DrawSection();
-    }
-
-    void BrowseOutput()
-    {
-        var dialog = new OpenFolderDialog { Title = Local("选择 PDF 输出文件夹") };
-        if (Directory.Exists(OutputFolder)) dialog.InitialDirectory = OutputFolder;
-        if (dialog.ShowDialog(this) != true) return;
-        preferences.Folder = dialog.FolderName;
-        SavePreferences();
         DrawSection();
     }
 

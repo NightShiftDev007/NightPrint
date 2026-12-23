@@ -39,12 +39,23 @@ namespace BatchPrintCN
         public static string PrintoutDir { get; private set; }
         public static string ConfigDir { get; private set; }
         public static string SettingsPath { get; private set; }
-        public static void UseDataFolder(string folder)
+        public static string DefaultRoot { get; private set; }
+        public static string HistoryDir { get; private set; }
+        public static string ProfilePath => Path.Combine(DefaultRoot, "config", "desktop-settings.json");
+
+        public static void UseRoot(string folder)
         {
-            if (!Path.IsPathFullyQualified(folder)) throw new ArgumentException("请选择完整的数据目录。");
-            Directory.CreateDirectory(folder);
-            DataDir = Path.GetFullPath(folder);
+            if (!Path.IsPathFullyQualified(folder)) throw new IOException("保存位置必须是完整路径。");
+            Root = Path.TrimEndingDirectorySeparator(Path.GetFullPath(folder));
+            LogsDir = Path.Combine(Root, "logs");
+            TmpDir = Path.Combine(Root, "tmp");
+            DataDir = Path.Combine(Root, "data");
+            HistoryDir = Path.Combine(Root, "history");
+            PrintoutDir = Path.Combine(Root, "printout");
+            ConfigDir = Path.Combine(Root, "config");
+            SettingsPath = Path.Combine(ConfigDir, "settings.json");
         }
+
         /// <summary>回退根目录（程序目录不可写时用）：64 号起改用 PrintPile 名。</summary>
         private static string AppDataRoot
         {
@@ -90,12 +101,22 @@ namespace BatchPrintCN
                     : AppDataRoot;
             }
 
-            LogsDir = Path.Combine(Root, "logs");
-            TmpDir = Path.Combine(Root, "tmp");
-            DataDir = Path.Combine(Root, "data");
-            PrintoutDir = Path.Combine(Root, "printout");
-            ConfigDir = Path.Combine(Root, "config");
-            SettingsPath = Path.Combine(ConfigDir, "settings.json");
+            DefaultRoot = Path.TrimEndingDirectorySeparator(Path.GetFullPath(Root));
+            UseRoot(DefaultRoot);
+            // The desktop and its conversion worker share one storage root. Only
+            // the startup profile remains at a fixed, per-installation address.
+            if ((installedNightPrint || File.Exists(Path.Combine(baseDir,"NightPrint.exe"))) && File.Exists(ProfilePath))
+            {
+                try
+                {
+                    using var settings = System.Text.Json.JsonDocument.Parse(File.ReadAllBytes(ProfilePath));
+                    if (settings.RootElement.TryGetProperty("StorageRoot", out var chosen) &&
+                        chosen.GetString() is string path && Path.IsPathFullyQualified(path)) UseRoot(path);
+                }
+                catch (Exception) { UseRoot(DefaultRoot); }
+            }
+            try { Directory.CreateDirectory(Path.GetDirectoryName(ProfilePath)); } catch { }
+            try { Directory.CreateDirectory(HistoryDir); } catch { }
 
             try { Directory.CreateDirectory(LogsDir); } catch { }
             try { Directory.CreateDirectory(TmpDir); } catch { }
@@ -103,7 +124,7 @@ namespace BatchPrintCN
             try { Directory.CreateDirectory(PrintoutDir); } catch { }
             try { Directory.CreateDirectory(ConfigDir); } catch { }
 
-            if (!installedNightPrint) MigrateLegacyData();
+            if (!installedNightPrint && Root == DefaultRoot) MigrateLegacyData();
         }
 
         /// <summary>

@@ -13,45 +13,56 @@ public partial class Desk
     void Settings() => Navigate(section == Section.Settings ? returnSection : Section.Settings);
 
     double settingsOffset;
+    string settingsGroup="外观与语言";
     void RenderSettings()
     {
         var back = ActionButton("返回", Settings, "\uE72B");
         var page = PageLayout(Local("设置"), settingWarning ?? Local("更改自动保存在本机"), back);
-        var scroll = new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
-        page.Children.Add(scroll);
+        var host=new DockPanel();
+        page.Children.Add(host);
+        var nav=new StackPanel{Margin=new Thickness(6)};
+        var rail=Box(new ScrollViewer{Content=nav,VerticalScrollBarVisibility=ScrollBarVisibility.Auto});
+        rail.Width=193;
+        rail.Margin=new Thickness(0,0,18,0);
+        DockPanel.SetDock(rail,Dock.Left);
+        host.Children.Add(rail);
+        var content=new StackPanel{Margin=new Thickness(0,0,10,0)};
+        var scroll=new ScrollViewer{Content=content,VerticalScrollBarVisibility=ScrollBarVisibility.Auto};
+        host.Children.Add(scroll);
         scroll.ScrollToVerticalOffset(settingsOffset);
-        scroll.ScrollChanged += (_, _) =>
+        scroll.ScrollChanged+=(_,_)=>{if(scroll.IsVisible)settingsOffset=scroll.VerticalOffset;};
+        string query=Query.Text.Trim();
+        void Card(string glyph,string title,string keys,params UIElement[] rows)
         {
-            if (scroll.IsVisible) settingsOffset = scroll.VerticalOffset;
-        };
-        var grid = new Grid();
-        scroll.Content = grid;
-        grid.ColumnDefinitions.Add(new ColumnDefinition());
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(14) });
-        grid.ColumnDefinitions.Add(new ColumnDefinition());
-        var left = new StackPanel();
-        var right = new StackPanel();
-        Grid.SetColumn(right, 2);
-        grid.Children.Add(left);
-        grid.Children.Add(right);
-        int matches = 0;
-        void Card(StackPanel target, string glyph, string title, string keys, params UIElement[] rows)
-        {
-            var query = Query.Text.Trim();
-            if (query.Length > 0 && !(title + keys + Local(title) + Local(keys)).Contains(query, StringComparison.OrdinalIgnoreCase)) return;
-            var body = new StackPanel();
-            var heading = Line(I(glyph, 17, "Blue"), new Border { Margin = Pad, Child = T(title, 16, "Ink", true) });
-            heading.Margin = new Thickness(17, 15, 12, 13);
-            body.Children.Add(heading);
-            foreach (var row in rows)
+            bool selected=query.Length==0 && settingsGroup==title;
+            var icon=I(glyph,16,selected?"Blue":"Sub");
+            icon.Margin=new Thickness(0,0,12,0);
+            var action=Btn(Line(icon,T(title,14,selected?"Blue":"Ink",selected)),()=>
             {
-                body.Children.Add(new Border { BorderBrush = B("Line"), BorderThickness = new Thickness(0, 1, 0, 0),
-                    Padding = new Thickness(17, 11, 17, 11), Child = row });
+                settingsGroup=title;
+                settingsOffset=0;
+                if(Query.Text.Length!=0)Query.Clear();else DrawSection();
+            });
+            action.HorizontalContentAlignment=HorizontalAlignment.Left;
+            action.Padding=new Thickness(12,0,6,0);
+            action.Margin=new Thickness(0,2,0,2);
+            action.Height=37;
+            if(selected)action.Background=B("Active");
+            nav.Children.Add(action);
+            if (!selected && (query.Length==0 || !(title+keys+Local(title)+Local(keys)).Contains(query,StringComparison.OrdinalIgnoreCase)))return;
+            var heading=T(title,17,"Ink",true);
+            heading.Margin=new Thickness(4,content.Children.Count>0?20:5,0,10);
+            content.Children.Add(heading);
+            foreach(var row in rows)
+            {
+                var card=Box(row,new Thickness(18,15,18,15),"Surface",8);
+                card.Margin=new Thickness(0,0,0,6);
+                content.Children.Add(card);
             }
-            var card = Box(body);
-            card.Margin = new Thickness(0, 0, 0, 14);
-            target.Children.Add(card);
-            matches++;
+        }
+        FrameworkElement Toggle(bool value,Action<bool> set)
+        {
+            return Line(T(value?"开":"关",13,"Sub"),Switch(value,v=>{set(v);SavePreferences();DrawSection();}));
         }
 
         var language = Selector(preferences.English ? "English" : "简体中文", new[] { "简体中文", "English" },
@@ -61,9 +72,11 @@ public partial class Desk
                 SavePreferences();
                 ApplyTheme();
             });
-        Card(left, "\uE790", "外观与语言", "主题 深色 浅色 跟随系统 颜色 中文 English language theme " +
+        Card("\uE790", "外观与语言", "主题 深色 浅色 跟随系统 颜色 中文 English language theme " +
             string.Join(" ", ThemeService.Builtin.Select(t => t.Name)), Swatches(),
-            SettingRow("界面语言", null, language));
+            SettingRow("界面语言", null, language),
+            SettingRow("窗口置顶","让夜印保持在其他普通窗口上方",Toggle(preferences.AlwaysOnTop,v=>{preferences.AlwaysOnTop=v;Topmost=v;})),
+            SettingRow("界面动画","页面切换、弹窗和预览过渡",Toggle(preferences.Animations,v=>preferences.Animations=v)));
 
         string[] closeOptions = { "每次询问", "最小化到托盘", "退出程序" };
         var close = Selector(closeOptions[(int)preferences.Close], closeOptions, (int)preferences.Close, i =>
@@ -72,8 +85,10 @@ public partial class Desk
             SavePreferences();
             DrawSection();
         });
-        Card(left, "\uE7E8", "启动与关闭", "登录 Windows 开机自启动 最小化 托盘 退出 每次询问 startup tray close",
+        Card("\uE7E8", "启动与关闭", "登录 Windows 开机自启动 最小化 托盘 退出 每次询问 startup tray close",
             SettingRow("开机自启动", "登录 Windows 后启动夜印", Switch(StartsWithWindows(), ChangeStartup)),
+            SettingRow("登录后启动到托盘","仅在开机自启动时隐藏主窗口",Toggle(preferences.StartInTray,v=>preferences.StartInTray=v)),
+            SettingRow("打印状态提醒","显示设备报告的完成、离线和异常信息",Toggle(preferences.Notifications,v=>preferences.Notifications=v)),
             SettingRow("关闭窗口时", null, close));
 
         var device = new Button { Height = 34, Background = B("Control"), BorderBrush = B("Line"), VerticalAlignment = Middle };
@@ -100,53 +115,42 @@ public partial class Desk
         note.Margin = new Thickness(0, 8, 0, 1);
         note.TextWrapping = TextWrapping.Wrap;
         selection.Children.Add(note);
-        Card(right,"\uE713","首次配置","设置引导 管理员权限 保存 数据 位置 历史 文件夹 默认 权限 路径",
-            SettingRow("配置向导","重新选择访问权限和文件位置",ActionButton("重新配置",()=>ShowSetup())),
-            SettingRow("管理员权限",IsAdmin()?"当前已是管理员":"普通权限 · 默认推荐",ActionButton(IsAdmin()?"已授权":"请求授权",()=>AdminPrompt())),
-            PathSetting("应用数据",AppPaths.DataDir),
-            PathSetting("打印历史",HistoryFolder));
-        Card(right,"\uE945","AI 访问","本地 MCP 客户端 访问 权限 配置",
-            SettingRow("允许 AI 客户端访问","仅限本机只读统计，关闭后立即拒绝查询",Switch(preferences.AllowAi,ToggleAi)),
-            SettingRow("访问状态",LastAccessText,ActionButton("使用说明与配置",AiDetails)));
-
-        Card(right, "\uE749", "本机打印机", "打印机属性 设备 默认 printer " + deviceName, selection);
-
-        var folder = new StackPanel();
-        var path = T(OutputFolder, 13, "Sub");
-        path.ToolTip = OutputFolder;
-        var pathBox = Box(path, new Thickness(10, 7, 10, 7), "Control", 6);
-        pathBox.Margin = new Thickness(0, 9, 0, 0);
-        var reset = Tool("\uE777", Local("恢复默认目录"), () => { preferences.Folder = null; SavePreferences(); DrawSection(); }, "Sub", 15);
-        reset.IsEnabled = preferences.Folder != null;
-        folder.Children.Add(SettingRow("默认保存位置", null, Line(reset, ActionButton("浏览", BrowseOutput, "\uE8B7"))));
-        folder.Children.Add(pathBox);
-        Card(right, "\uE8B7", "虚拟打印机", "保存位置 打印前询问 文件夹 Microsoft Print to PDF output folder",
-            folder, SettingRow("打印前询问保存位置", "适用于 Microsoft Print to PDF", Switch(preferences.AskFolder, enabled =>
-            {
-                preferences.AskFolder = enabled;
-                SavePreferences();
-                DrawSection();
-            })));
+        Card("\uE713","权限与引导","设置引导 管理员权限 重新配置",
+            SettingRow("配置向导","重新选择访问权限和保存位置",ActionButton("重新配置",()=>ShowSetup())),
+            SettingRow("管理员权限",IsAdmin()?"当前已是管理员":"普通权限 · 默认推荐",ActionButton(IsAdmin()?"已授权":"请求授权",AdminPrompt)));
+        Card("\uE81C","数据与历史","时间 空间 保留上限 保存位置 打开 清除 路径 虚拟打印机 PDF 队列 数据库 storage history",
+            SettingRow("自动保存队列","更新队列快照，启动后可恢复。关闭后不再自动保存或提示恢复。",Toggle(preferences.RememberQueue,v=>
+            { if(!v)FlushSave();preferences.RememberQueue=v;if(v)ScheduleSave(); })),
+            Limits(),StorageRow(AppPaths.Root,ConfirmRoot),StoredRecords(),
+            SettingRow("打印前询问保存位置","仅用于 Microsoft Print to PDF。临时选择不会更改默认位置。",Toggle(preferences.AskFolder,v=>preferences.AskFolder=v)));
+        Card("\uE945","AI 访问","本地 MCP 客户端 访问 权限 配置 指令 命令",
+            SettingRow("允许 AI 客户端访问","仅限本机只读统计。关闭后立即拒绝新查询。",Line(ActionButton("使用说明",AiDetails),Switch(preferences.AllowAi,ToggleAi))),
+            AiStatusRow(),
+            SettingRow("交给 AI 配置","将配置指令发给支持 MCP 的客户端。",ActionButton("复制指令",()=>CopyAi(AiInstruction))),
+            SettingRow("客户端配置",McpCommand,Line(ActionButton("复制配置",()=>CopyAi(McpConfig)),ActionButton("复制命令",()=>CopyAi(McpCommand)))));
+        Card("\uE749","本机打印机","打印机属性 设备 默认 printer "+deviceName,selection,
+            SettingRow("打印机管理","校准、纸盒、设备偏好与 Windows 队列",ActionButton("管理设备",DeviceCenter)));
 
         bool routed=!reviewing && ManagedVerbs().Length>0;
         var route=Line(ActionButton("选择类型",()=>PrintVerbSettings(true)),Switch(routed,PrintVerbSettings));
-        Card(left, "\uE8A7", "Windows 集成", "右键 系统打印 接管 资源管理器 context menu print",
+        Card("\uE8A7", "Windows 集成", "右键 系统打印 接管 资源管理器 context menu print",
             SettingRow("接管系统右键「打印」", "所选文件类型改为加入本机队列，关闭可恢复",route),
             SettingRow("加入夜印打印队列", "独立的右键菜单，不改变原打印命令",ActionButton("管理",MenuSettings)));
 
-        Card(right, "\uE8A9", "打印设置", "监视文件夹 自动打印 版面体检 小册子 多版 高级 watch",
+        Card("\uE8A9", "打印设置", "监视文件夹 自动打印 版面体检 小册子 多版 高级 watch",
             SettingRow("高级打印", "缩放、纸盒、奇偶页、多版和小册子", ActionButton("调整参数", () => Navigate(Section.Advanced), "\uE76C")),
             SettingRow("文件夹监视", "按规则处理新文件", ActionButton("监视规则", () => Navigate(Section.Watch), "\uE76C")));
-        Card(left, "\uE946", "关于夜印", "版本 许可 开源 日志 更新 反馈 about logs update",
+        Card("\uE765","快捷键","键盘 keyboard F1 Ctrl",ShortcutRows());
+        Card("\uE8B5","导入与导出","偏好备份 迁移 恢复配置 backup",
+            SettingRow("导出偏好设置","包含外观、语言、启动到托盘、关闭行为和通知。不会导出文档、路径、权限或历史。",ActionButton("导出 JSON",ExportOptions)),
+            SettingRow("导入偏好设置","不会修改 AI 访问、管理员权限、开机启动、打印关联或存储位置。",ActionButton("导入 JSON",ImportOptions)));
+        Card("\uE946", "关于夜印", "版本 许可 开源 日志 更新 反馈 about logs update",
+            SettingRow("检查更新","在 GitHub 查看当前发行版本",ActionButton("查看发布页",()=>OpenLocal(ProjectUrl+"/releases/latest"))),
             SettingRow("本机日志", "排查转换和打印失败", ActionButton("打开日志目录", () => OpenLocal(AppPaths.LogsDir))),
             SettingRow("夜印 NightPrint  " + EditionVersion, "基于 PrintPile 二次开发  ·  GNU GPLv3", Line(ActionButton("开源许可", () =>
                 OpenLocal(System.IO.Path.Combine(Environment.SystemDirectory, "notepad.exe"), System.IO.Path.Combine(AppContext.BaseDirectory, "LICENSE"))), ActionButton("关于", () => Navigate(Section.About)))));
-        if (matches == 0)
-        {
-            page.Children.Remove(scroll);
-            page.Children.Add(EmptyPage("\uE721", Local("未找到相关设置"), Local("换个关键词试试"), Local("清除搜索"), Query.Clear));
-        }
-        else if (left.Children.Count == 0) Grid.SetColumn(right, 0);
+        if(content.Children.Count==0)
+            scroll.Content=EmptyPage("\uE721",Local("未找到相关设置"),Local("换个关键词试试"),Local("清除搜索"),Query.Clear);
     }
 
     FrameworkElement SettingRow(string title, string hint, FrameworkElement control)

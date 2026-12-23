@@ -43,7 +43,7 @@ public partial class Desk
         DrawSection();
         if (section == Section.Print) { DrawRows(); DrawPreview(); OfferRecovery(); }
         var content = section == Section.Print ? Body : PageHost;
-        content.BeginAnimation(OpacityProperty, new DoubleAnimation(.55, 1, TimeSpan.FromMilliseconds(155)));
+        content.BeginAnimation(OpacityProperty, !preferences.Animations ? null : new DoubleAnimation(.55, 1, TimeSpan.FromMilliseconds(155)));
     }
 
     void UpdateSearchBox()

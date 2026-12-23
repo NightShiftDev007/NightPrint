@@ -43,7 +43,7 @@ public partial class Desk
     bool latestFirst = true;
     Entry details;
     string storageWarning;
-    string StorePath(string name) => Path.Combine(name is "desktop-history" or "usage" ? HistoryFolder : AppPaths.DataDir, name + ".json");
+    string StorePath(string name) => Path.Combine(name is "desktop-history" or "usage" ? AppPaths.HistoryDir : AppPaths.DataDir, name + ".json");
 
     void LoadRecords()
     {
@@ -52,11 +52,12 @@ public partial class Desk
             if (File.Exists(StorePath("usage")))
             {
                 try { usage=JsonSerializer.Deserialize<List<Usage>>(File.ReadAllText(StorePath("usage")))??new(); }
-                catch(Exception ex){FileLogger.Write("用量读取失败 "+ex.Message);}
+                catch(Exception ex){storageWarning="用量读取失败，已暂停记录写入。"+ex.Message;FileLogger.Write(storageWarning);}
             }
             if (File.Exists(StorePath("desktop-history")))
                 history.AddRange(JsonSerializer.Deserialize<Entry[]>(File.ReadAllText(StorePath("desktop-history")), TaskJson)
                     ?.Where(x => x != null && !x.Simulated && x.Name != null && x.Device != null) ?? Array.Empty<Entry>());
+            if(preferences.RetentionDays>0||preferences.RetentionMb>0)PersistRecords();
             SqliteStore.EnsureDb();
             ReadArchive();
             BuiltinTemplates.EnsureSeeded();
@@ -115,7 +116,7 @@ public partial class Desk
                 d.File == null ? "" : Path.GetDirectoryName(d.File), d.Engine, PageRange: HistoryRange(d, options),
                 BatchId: batchId, Job: SaveRow(d), Global: global);
         }));
-        if (!simulated) SaveRecords("desktop-history", history.Where(x => !x.Simulated && !x.Imported));
+        if (!simulated) PersistRecords();
     }
 
     IEnumerable<Entry> Examples()

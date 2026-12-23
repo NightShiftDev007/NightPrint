@@ -267,7 +267,7 @@ public partial class Desk
                     m.Local?"已提交":"模拟完成",!m.Local,"按纸张提交，实际出纸请核对设备"));
             }
             if(failures.Count>0)SaveUsage(new Usage(DateTime.Now,m.DefaultDevice,!m.Local,0,0,0,"失败"));
-            if(m.Local)SaveRecords("desktop-history",history.Where(x=>!x.Simulated&&!x.Imported));
+            if(m.Local)PersistRecords();
         }
         PersistPlan(m);
         if(manual==1 && completed.Count==pieces.Count){ManualDialog(m);return;}

@@ -63,6 +63,7 @@ public partial class Desk
         lastClient=new string((client??"").Where(c=>char.IsLetterOrDigit(c)||c is '.' or '-' or '_').Take(48).ToArray());
         if(string.IsNullOrWhiteSpace(lastClient))lastClient="MCP";
         if(aiStatusText!=null)aiStatusText.Text=LastAccessText;
+        if(statusInSettings!=null)statusInSettings.Text=LastAccessText;
         return JsonSerializer.Serialize(result);
     }
 

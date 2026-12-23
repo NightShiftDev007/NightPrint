@@ -94,7 +94,7 @@ public partial class Desk
 
     async void TrackLastJob(string device,string document)
     {
-        if(reviewing||VirtualPdf(device))return;
+        if(reviewing||!preferences.Notifications||VirtualPdf(device))return;
         for(int n=0;n<60 && IsLoaded;n++)
         {
             var status=await Task.Run(()=>QueueMonitor.PollJobStatus(device,document));
@@ -231,7 +231,7 @@ public partial class Desk
     void SaveUsage(Usage item)
     {
         usage.Insert(0,item);
-        if(!reviewing && !item.Demo)SaveRecords("usage",usage.Where(c=>!c.Demo));
+
     }
 
     void ShowUsage()

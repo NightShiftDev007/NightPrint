@@ -74,6 +74,30 @@ public partial class Desk
         CopyMissing(old,dest,"a.json","b.json");
         Verify(File.ReadAllText(Path.Combine(dest,"a.json"))=="keep" && File.ReadAllText(Path.Combine(dest,"b.json"))=="new" &&
                File.ReadAllText(Path.Combine(old,"a.json"))=="original","storage collision and original");
+        var root=AppPaths.Root;
+        try
+        {
+            PrepareRoot(dest);
+            AppPaths.UseRoot(dest);
+            Verify(AppPaths.DataDir==Path.Combine(dest,"data") && AppPaths.HistoryDir==Path.Combine(dest,"history") &&
+                AppPaths.PrintoutDir==Path.Combine(dest,"printout") && AppPaths.LogsDir==Path.Combine(dest,"logs") &&
+                AppPaths.TmpDir==Path.Combine(dest,"tmp") && AppPaths.ConfigDir==Path.Combine(dest,"config"),"unified directory");
+            preferences.RetentionDays=7;
+            usage.Add(new Usage(DateTime.Today.AddDays(-15),"test",false,2,1,1,"ok"));
+            usage.Add(new Usage(DateTime.Today,"test",false,1,1,0,"ok"));
+            history.Add(new Entry(DateTime.Today.AddDays(-3),"a","test",1,1,1,"","ok",false,new string('a',1050000)));
+            PruneRecords();
+            Verify(usage.Count==1 && history.Count==1,"time limit");
+            preferences.RetentionMb=1;
+            PruneRecords();
+            Verify(usage.Count==1 && history.Count==0,"space limit");
+        }
+        finally
+        {
+            AppPaths.UseRoot(root);
+            preferences.RetentionDays=preferences.RetentionMb=0;
+            history.Clear();usage.Clear();
+        }
         var file=Document.Prepare(Path.Combine(folder,"invoice.pdf"));
         var sample=Document.Prepare(Path.Combine(folder,"ocr-input.png"));
         try

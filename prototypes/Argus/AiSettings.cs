@@ -29,6 +29,21 @@ public partial class Desk
         DrawSection();
     }
 
+    string AiInstruction => $"请将夜印 NightPrint 添加为本机 MCP 服务器，名称 nightprint，传输方式 stdio，命令为 {DesktopPath}，参数为 --mcp。只添加此服务器，保留已有配置，并说明如何重新加载。";
+    TextBlock statusInSettings;
+    UIElement AiStatusRow()
+    {
+        var status=new StackPanel();
+        status.Children.Add(T("访问状态",14));
+        statusInSettings=T(LastAccessText,12,"Sub");
+        status.Children.Add(statusInSettings);
+        var row=new DockPanel();
+        var badge=T(preferences.AllowAi?"已开启":"已关闭",13,preferences.AllowAi?"Green":"Sub",true);
+        DockPanel.SetDock(badge,Dock.Right);
+        row.Children.Add(badge);row.Children.Add(status);
+        return row;
+    }
+
     void AiDetails()
     {
         OpenDialog("AI 访问",680);
@@ -38,7 +53,7 @@ public partial class Desk
         ContentStack.Children.Add(aiStatusText);
         Note("夜印须保持运行。客户端通过本机 MCP 只读查询当前队列数量、近 30 天按日汇总的任务结果及打印用量。客户端名称由客户端自行报告。");
         Note("不返回文件名、路径、用户名、打印机地址或文档内容。不支持打印和修改设置。授权适用于本机当前用户下的所有 MCP 客户端。");
-        var instruction=$"请将夜印 NightPrint 添加为本机 MCP 服务器，名称 nightprint，传输方式 stdio，命令为 {DesktopPath}，参数为 --mcp。只添加此服务器，保留已有配置，并说明如何重新加载。";
+        var instruction=AiInstruction;
         void Block(string title,string value,params (string title,string value)[] buttons)
         {
             var row=new DockPanel { Margin=new Thickness(0,10,0,8) };

@@ -16,13 +16,11 @@ namespace NightPrint;
 public partial class Desk
 {
     string startPage;
-    string DefaultData => Path.Combine(AppPaths.Root,"data");
-    string HistoryFolder => preferences.HistoryFolder ?? DefaultData;
     TextBlock aiStatusText;
     bool started;
     sealed class SetupDraft
     {
-        public string Data,History,Output;
+        public string Root;
         public bool Startup,Admin,Ai,Print;
         public Verb[] Choices;
         public HashSet<string> Selected=new(StringComparer.OrdinalIgnoreCase);
@@ -33,7 +31,7 @@ public partial class Desk
     void StartDesktop()
     {
         if (started || reviewing) return;
-        try { AppPaths.UseDataFolder(preferences.DataFolder??DefaultData); }
+        try { PrepareRoot(AppPaths.Root); UpgradeFolders(); }
         catch(Exception ex)
         {
             settingWarning="无法访问应用数据目录，请重新选择。"+ex.Message;
@@ -56,7 +54,9 @@ public partial class Desk
         if(startPage=="--settings")Settings();
         StartServices();
         UpdateAiListener();
-        if(section==Section.Print) {Pan.Focus();OfferRecovery();}
+        Topmost=preferences.AlwaysOnTop;
+        if(startPage=="--startup" && preferences.StartInTray) MinimizeToTray();
+        else if(section==Section.Print) {Pan.Focus();OfferRecovery();}
     }
 
     static bool IsAdmin()
@@ -93,9 +93,6 @@ public partial class Desk
         catch(Exception ex){Message("无法重新启动",ex.Message);}
     }
 
-    UIElement PathSetting(string title,string path) => SettingRow(title,path,Line(
-        ActionButton("打开",()=>OpenLocal(path)),ActionButton("更改",()=>ShowSetup(1))));
-
     void ShowSetup(int step=0)
     {
         try
@@ -104,7 +101,7 @@ public partial class Desk
             bool print=verbs.Any(v=>v.Owned);
             wizard=new SetupDraft
             {
-                Data=preferences.DataFolder??DefaultData,History=HistoryFolder,Output=OutputFolder,
+                Root=AppPaths.Root,
                 Startup=StartsWithWindows(),Ai=preferences.AllowAi,Step=step,Choices=verbs,Print=print,
                 Selected=verbs.Where(v=>!print || v.Owned).Select(v=>v.Id).ToHashSet(StringComparer.OrdinalIgnoreCase)
             };
@@ -163,22 +160,9 @@ public partial class Desk
         }
         if(w.Step==1)
         {
-            Note("选择本机保存位置。更改后仅复制缺失的数据和历史文件，原目录保留。目标有同名文件时使用目标内容。");
-            void DirectoryRow(string name,string hint,string path,Action<string> set)
-            {
-                Row(name,hint+"\n"+path,ActionButton("浏览",()=>
-                {
-                    var picker=new OpenFolderDialog{Title=name};
-                    if(Directory.Exists(path))picker.InitialDirectory=path;
-                    if(picker.ShowDialog(this)==true){set(picker.FolderName);SetupScreen();}
-                }));
-            }
-            DirectoryRow("应用数据","模板、自动规则、队列恢复与任务路径",w.Data,v=>w.Data=v);
-            DirectoryRow("打印历史","新生成的打印记录和用量统计",w.History,v=>w.History=v);
-            DirectoryRow("PDF 默认保存位置","虚拟打印机输出目录，已有 PDF 不会移动",w.Output,v=>w.Output=v);
-            ContentStack.Children.Add(ActionButton("恢复默认目录",()=>
-            {w.Data=w.History=DefaultData;w.Output=AppPaths.PrintoutDir;SetupScreen();}));
-            Note("配置、日志与转换缓存仍保存在 "+AppPaths.Root);
+            Note("只需选择一个保存位置，夜印自动分类管理应用数据、打印历史、PDF 输出、日志和缓存。");
+            ContentStack.Children.Add(Box(StorageRow(w.Root,root=>{w.Root=root;SetupScreen();}),new Thickness(16),"Stripe"));
+            Note("更改位置时仅复制缺失的数据和历史，已有 PDF 留在原处。");
         }
         if(w.Step==2)
         {
@@ -246,19 +230,12 @@ public partial class Desk
     {
         if(reviewing){wizard=null;CloseDialog();return;}
         if(w.Print && w.Selected.Count==0)throw new IOException("请返回系统集成，选择要接管的类型或关闭接管。");
-        Writable(w.Data);Writable(w.History);Writable(w.Output);
-        FlushSave();
-        if(dirtyQueue)throw new IOException("当前任务尚未保存，请先检查数据目录。");
-        CopyMissing(preferences.DataFolder??DefaultData,w.Data,"history.db","match-rules.json","watch-rules.json",
-            "desktop-templates.json","last-queue.json","last-print-plan.json","recent-tasks.json");
-        CopyMissing(HistoryFolder,w.History,"desktop-history.json","usage.json");
+        StageRoot(w.Root);
         if(w.Startup!=StartsWithWindows())WriteStartup(w.Startup);
         var problems=ApplyPrintVerbs(w.Choices.Where(v=>w.Print && w.Selected.Contains(v.Id)).ToArray());
         var saved=JsonSerializer.Serialize(preferences);
         preferences.SetupDone=true;
-        preferences.DataFolder=w.Data;
-        preferences.HistoryFolder=w.History;
-        preferences.Folder=w.Output;
+        preferences.StorageRoot=RootSetting(w.Root);
         preferences.AllowAi=w.Ai;
         SavePreferences();
         if(settingWarning!=null)
@@ -268,20 +245,7 @@ public partial class Desk
         }
         wizard=null;
         CloseDialog();
-        if(!started)StartDesktop();
-        else
-        {
-            AppPaths.UseDataFolder(w.Data);
-            storageWarning=null;
-            matches.Clear();
-            history.RemoveAll(e=>!e.Simulated);
-            var demoUsage=usage.Where(e=>e.Demo).ToArray();
-            usage.Clear();
-            LoadRecords();usage.AddRange(demoUsage);
-            LoadAutoRules();SyncWatch();
-            ResetHistory();UpdateAiListener();
-            DrawSection();
-        }
+        ActivateRoot(w.Root);
         if(problems.Length!=0)Message("部分类型未接管",string.Join("\n",problems));
         else if(w.Admin)RestartElevated();
     }

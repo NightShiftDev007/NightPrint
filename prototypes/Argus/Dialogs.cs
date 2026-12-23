@@ -28,7 +28,7 @@ public partial class Desk
         DockPanel.SetDock(dismiss, Dock.Right);
         DialogHeader.Children.Add(dismiss);
         DialogHeader.Children.Add(T(title, 18, "Ink", true));
-        Dialog.BeginAnimation(OpacityProperty, new DoubleAnimation(.45, 1, TimeSpan.FromMilliseconds(135)));
+        Dialog.BeginAnimation(OpacityProperty, !preferences.Animations ? null : new DoubleAnimation(.45, 1, TimeSpan.FromMilliseconds(135)));
         dismiss.Focus();
     }
 

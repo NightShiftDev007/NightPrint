@@ -224,7 +224,7 @@ public partial class Desk
         if (d.Excel && !busy && !focus && section == Section.Print)
             CompareFits(d, d.SelectedSheets, d.Fit);
         Sheet.Child = PrintPreview(d, sheetOrder, displayedIndex);
-        Paper.BeginAnimation(OpacityProperty, new DoubleAnimation(.6, 1, TimeSpan.FromMilliseconds(150)));
+        Paper.BeginAnimation(OpacityProperty, !preferences.Animations ? null : new DoubleAnimation(.6, 1, TimeSpan.FromMilliseconds(150)));
         Fit();
     }
 

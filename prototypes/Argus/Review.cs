@@ -244,6 +244,9 @@ public partial class Desk
         Navigate(Section.Print);
         Settings();
         Capture("settings");
+        settingsGroup="数据与历史";DrawSection();Capture("settings-storage",1100,740);
+        settingsGroup="AI 访问";DrawSection();Capture("settings-mcp",1100,740);
+        settingsGroup="外观与语言";DrawSection();
         Query.Text="接管";
         Capture("printing-menu",1100,700);
         Query.Clear();

@@ -35,7 +35,7 @@ public partial class Desk
 
     void ScheduleSave()
     {
-        if (!live || reviewing) return;
+        if (!live || reviewing || !preferences.RememberQueue) return;
         dirtyQueue = true;
         saveDelay.Stop();
         saveDelay.Start();
@@ -109,7 +109,7 @@ public partial class Desk
 
     void OfferRecovery()
     {
-        if (!started || reviewing || offeredRecovery || !live || section != Section.Print || busy || !IsLoaded) return;
+        if (!preferences.RememberQueue || !started || reviewing || offeredRecovery || !live || section != Section.Print || busy || !IsLoaded) return;
         offeredRecovery = true;
         if (docs.Count == 0 && File.Exists(RecoveryPath)) AskLoad(RecoveryPath, true);
     }

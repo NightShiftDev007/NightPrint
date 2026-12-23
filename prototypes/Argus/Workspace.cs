@@ -38,6 +38,7 @@ public partial class Desk
         if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
         Show();
         Activate();
+        OfferRecovery();
     }
 
     void StartServices()
