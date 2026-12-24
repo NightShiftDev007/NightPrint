@@ -86,6 +86,7 @@ struct Check {
         ocr.insert(searchable, at: 0)
         let ocrURL = dir.appendingPathComponent("ocr.pdf")
         try exportPDF(ocr, to: ocrURL, sources: [txt, url])
-        try check(PDFDocument(url: ocrURL)?.string?.lowercased().contains("nightprint") == true, "searchable OCR layer")
+        let exportedText = PDFDocument(url: ocrURL)?.string ?? ""
+        try check(exportedText.lowercased().contains("nightprint"), "searchable OCR layer, read back: \(exportedText.prefix(100))")
     }
 }

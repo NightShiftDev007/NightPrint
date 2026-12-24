@@ -78,9 +78,8 @@ enum OfflineOCR {
         let data = NSMutableData()
         guard let sink = CGDataConsumer(data: data), let ctx = CGContext(consumer: sink, mediaBox: &rect, nil) else { throw failed }
         ctx.beginPDFPage(nil)
-        ctx.saveGState()
-        page.draw(with: .cropBox, to: ctx)
-        ctx.restoreGState()
+        // PDFKit 可能忽略以 invisible 模式绘制的文字。先写入可搜索的文字，
+        // 再用白色纸面和原稿覆盖，保持扫描图的打印外观。
         for text in lines {
             let box = text.bounds.applying(CGAffineTransform(scaleX: rect.width, y: rect.height))
             guard box.width > 0, box.height > 0 else { continue }
@@ -93,13 +92,18 @@ enum OfflineOCR {
             ctx.scaleBy(x: box.width / width, y: box.height / max(1, ascent + descent))
             ctx.textMatrix = .identity
             ctx.textPosition = CGPoint(x: 0, y: descent)
-            ctx.setTextDrawingMode(.invisible)
+            ctx.setTextDrawingMode(.fill)
             CTLineDraw(line, ctx)
             ctx.restoreGState()
         }
+        ctx.setFillColor(CGColor(gray: 1, alpha: 1))
+        ctx.fill(rect)
+        page.draw(with: .cropBox, to: ctx)
         ctx.endPDFPage()
         ctx.closePDF()
-        guard let output = PDFDocument(data: data as Data)?.page(at: 0)?.copy() as? PDFPage else { throw failed }
+        guard let pdf = PDFDocument(data: data as Data),
+              let output = pdf.page(at: 0)?.copy() as? PDFPage else { throw failed }
+        guard !(pdf.string ?? "").isEmpty else { throw PrintIssue("生成的 PDF 缺少可搜索文字。") }
         return output
     }
 }
