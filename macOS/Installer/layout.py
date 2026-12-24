@@ -7,8 +7,8 @@ from ds_store import DSStore
 from mac_alias import Alias
 
 
-BOUNDS = "{{150, 140}, {600, 348}}"
-POSITIONS = {"NightPrint.app": (140, 177), "Applications": (460, 177)}
+BOUNDS = "{{150, 140}, {640, 396}}"
+POSITIONS = {"NightPrint.app": (129, 246), "Applications": (511, 246)}
 BACKGROUND = ".background/Install.tiff"
 WINDOW = {
     "WindowBounds": BOUNDS,
@@ -30,7 +30,7 @@ VIEW = {
     "gridSpacing": 100.0,
     "scrollPositionX": 0.0,
     "scrollPositionY": 0.0,
-    "iconSize": 112.0,
+    "iconSize": 108.0,
     "textSize": 13.0,
     "labelOnBottom": True,
     "showIconPreview": True,
@@ -65,7 +65,7 @@ def verify(root):
         assert target.cnid == (root / BACKGROUND).stat().st_ino
         for name, point in POSITIONS.items():
             assert store[name]["Iloc"] == point
-    print("PASS Finder 600x348, drag NightPrint.app (140,177) to /Applications (460,177), background alias verified")
+    print("PASS Finder 640x396, drag NightPrint.app (129,246) to /Applications (511,246), background alias verified")
 
 
 if __name__ == "__main__":

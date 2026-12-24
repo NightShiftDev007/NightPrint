@@ -22,7 +22,8 @@ trap cleanup EXIT
 python3 -m venv "$temp/env"
 python="$temp/env/bin/python"
 "$python" -m pip install --disable-pip-version-check --only-binary :all: --require-hashes -r "$here/requirements.txt"
-xcrun swift "$here/Background.swift" "$temp"
+xcrun swift "$here/Background.swift" "$temp" "$here/../../prototypes/Argus/Assets/NightPrint.png"
+cp "$temp/Preview.png" "$(dirname "$target")/NightPrint-Install-Preview.png"
 /usr/bin/tiffutil -cathidpicheck "$temp/Install.png" "$temp/Install@2x.png" -out "$temp/Install.tiff"
 
 # Write the alias on the same volume that Finder will read after compression.
