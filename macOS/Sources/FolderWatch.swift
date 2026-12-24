@@ -375,6 +375,7 @@ struct ArrivalRow: View {
                         ForEach(book.names, id: \.self) { name in
                             Toggle(name, isOn: Binding(get: { watcher.choices[url]?.contains(name) == true },
                                 set: { watcher.toggleSheet(name, file: url, checked: $0) }))
+                                .testPoint(url.lastPathComponent + "-" + name)
                         }
                     }.padding(.bottom, 3)
                 }.padding(.leading, 21).disabled(!watcher.selected.contains(url) || watcher.loading.contains(url))

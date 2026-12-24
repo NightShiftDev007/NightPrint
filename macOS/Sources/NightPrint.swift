@@ -45,6 +45,9 @@ struct Workspace: View {
     @State private var layout = LayoutMode.original
     @AppStorage("savePrintHistory") private var saveHistory = true
     @State private var query = ""
+    @FocusState private var searchFocus: Bool
+    @AppStorage("darkMode") private var darkMode: Bool?
+    @Environment(\.colorScheme) private var systemScheme
     @State private var files = [QueueFile]()
     @State private var selected: UUID?
     @State private var message: String?
@@ -203,59 +206,80 @@ struct Workspace: View {
         }.buttonStyle(.borderedProminent).keyboardShortcut("p")
     }
 
+    private func fileMenu(_ file: Binding<QueueFile>) -> some View {
+        let item = file.wrappedValue
+        return Menu {
+            Button("全部页") { file.range.wrappedValue = "" }
+            Button("只打奇数页") { file.range.wrappedValue = stride(from: 1, through: item.source.pageCount, by: 2).map(String.init).joined(separator: ",") }
+            Button("只打偶数页") { file.range.wrappedValue = stride(from: 2, through: item.source.pageCount, by: 2).map(String.init).joined(separator: ",") }
+                .disabled(item.source.pageCount < 2)
+            Button("倒序打印选页") {
+                perform {
+                    let pages = try QueueFile.pages(item.range, count: item.source.pageCount)
+                    file.range.wrappedValue = pages.reversed().map { String($0 + 1) }.joined(separator: ",")
+                }
+            }
+            Divider()
+            Button("顺时针旋转 90°") { file.rotation.wrappedValue = (item.rotation + 90) % 360 }
+            Button("恢复原方向") { file.rotation.wrappedValue = 0 }
+            Divider()
+            Button("在访达中显示") { NSWorkspace.shared.activateFileViewerSelecting([item.url]) }
+        } label: {
+            if item.rotation == 0 { Image(systemName: "ellipsis.circle") }
+            else { Text("\(item.rotation)°") }
+        }.fixedSize().help("选页和旋转 · 在整批预览中核对")
+    }
+
     private func row(_ file: Binding<QueueFile>) -> some View {
         let item = file.wrappedValue
-        return VStack(alignment: .leading, spacing: 9) {
-            HStack(spacing: 9) {
-                Toggle("打印 \(item.name)", isOn: file.included).labelsHidden()
-                FileBadge(file: item)
-                Text(item.name).fontWeight(.medium).lineLimit(1).truncationMode(.middle).help(item.url.path)
-                Spacer()
-                Button { picking = item } label: {
-                    Label("\(item.source.pageCount) 页", systemImage: "square.grid.2x2")
-                }.buttonStyle(.borderless).help("通过缩略图选页")
-                Menu {
-                    Button("全部页") { file.range.wrappedValue = "" }
-                    Button("只打奇数页") { file.range.wrappedValue = stride(from: 1, through: item.source.pageCount, by: 2).map(String.init).joined(separator: ",") }
-                    Button("只打偶数页") { file.range.wrappedValue = stride(from: 2, through: item.source.pageCount, by: 2).map(String.init).joined(separator: ",") }
-                        .disabled(item.source.pageCount < 2)
-                    Button("倒序打印选页") {
-                        perform {
-                            let pages = try QueueFile.pages(item.range, count: item.source.pageCount)
-                            file.range.wrappedValue = pages.reversed().map { String($0 + 1) }.joined(separator: ",")
-                        }
-                    }
-                    Divider()
-                    Button("顺时针旋转 90°") { file.rotation.wrappedValue = (item.rotation + 90) % 360 }
-                    Button("恢复原方向") { file.rotation.wrappedValue = 0 }
-                    Divider()
-                    Button("在访达中显示") { NSWorkspace.shared.activateFileViewerSelecting([item.url]) }
-                } label: {
-                    if item.rotation == 0 { Image(systemName: "ellipsis.circle") }
-                    else { Text("\(item.rotation)°") }
-                }.fixedSize().help("选页和旋转 · 在整批预览中核对")
-            }
-            HStack(spacing: 10) {
+        let valid = (try? QueueFile.pages(item.range, count: item.source.pageCount)) != nil
+        return HStack(spacing: 7) {
+            Toggle("打印 \(item.name)", isOn: file.included).labelsHidden()
+            FileBadge(file: item)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(item.name).fontWeight(item.id == selected ? .semibold : .regular)
+                    .lineLimit(1).truncationMode(.middle).help(item.url.path)
                 if let book = item.workbook {
                     Button("工作表 \(book.chosen.count)/\(book.names.count)") { sheets = item }
-                        .help(book.chosen.joined(separator: "、")).fixedSize()
+                        .buttonStyle(.link).font(.caption).help(book.chosen.joined(separator: "、"))
                 }
-                TextField("全部页，例如 1,3-5", text: file.range)
-                    .textFieldStyle(.roundedBorder).frame(maxWidth: 190)
-                    .help("留空打印全部页，按输入顺序打印，重复页码仅取一次")
-                Stepper("\(item.copies) 份", value: file.copies, in: 1...99).fixedSize()
-                Spacer()
+            }.frame(maxWidth: .infinity, alignment: .leading)
+            Button("\(item.source.pageCount)") { picking = item }.buttonStyle(.link)
+                .frame(width: 40).help("通过缩略图选页")
+            TextField("全部", text: file.range)
+                .textFieldStyle(.roundedBorder).frame(width: 78)
+                .help("留空打印全部页，按输入顺序打印，例如 1,3-5")
+            Stepper("\(item.copies)", value: file.copies, in: 1...99).frame(width: 51)
+            Text(valid ? (item.included ? "就绪" : "跳过") : "页码错误")
+                .font(.caption).foregroundStyle(valid ? (item.included ? Color.green : Color.secondary) : Color.orange)
+                .frame(width: 50)
+            HStack(spacing: 6) {
+                fileMenu(file)
                 Button { move(item.id, -1) } label: { Image(systemName: "arrow.up") }
                     .disabled(files.first?.id == item.id).help("上移")
                 Button { move(item.id, 1) } label: { Image(systemName: "arrow.down") }
                     .disabled(files.last?.id == item.id).help("下移")
-                Button { remove(item.id) } label: { Image(systemName: "xmark.circle") }.help("移出队列")
-            }.padding(.leading, 24).buttonStyle(.borderless)
+                Button { remove(item.id) } label: { Image(systemName: "trash") }.help("移出队列")
+            }.buttonStyle(.plain).frame(width: 102)
         }
-        .padding(12)
-        .background(RoundedRectangle(cornerRadius: 9).fill(Color(nsColor: .controlBackgroundColor)))
-        .overlay(RoundedRectangle(cornerRadius: 9).stroke(item.id == selected ? Color.accentColor : Color.secondary.opacity(0.2)))
+        .padding(.horizontal, 12).frame(height: 53)
+        .background(item.id == selected ? Color.accentColor.opacity(0.12) : Color.clear)
+        .overlay(alignment: .leading) { if item.id == selected { Capsule().fill(Color.accentColor).frame(width: 3).padding(.vertical, 5) } }
         .contentShape(Rectangle()).onTapGesture { selected = item.id }
+    }
+
+    private var columns: some View {
+        HStack(spacing: 7) {
+            Toggle("全选", isOn: Binding(get: { files.allSatisfy { $0.included } }, set: { checked in
+                for i in files.indices { files[i].included = checked }
+            })).labelsHidden()
+            Text("文件名称").frame(maxWidth: .infinity, alignment: .leading)
+            Text("页数").frame(width: 40)
+            Text("页码范围").frame(width: 78)
+            Text("份数").frame(width: 51)
+            Text("状态").frame(width: 50)
+            Text("操作").frame(width: 102)
+        }.font(.caption).foregroundStyle(.secondary).padding(.horizontal, 12).padding(.vertical, 8)
     }
 
     private var queue: some View {
@@ -265,7 +289,7 @@ struct Workspace: View {
                 Text("\(files.count)").monospacedDigit().foregroundStyle(.secondary)
                 Spacer()
                 Menu {
-                    Button("添加文件夹…") { chooseFiles(folder: true) }
+                    Button("按文件名搜索") { searchFocus = true }
                     Button("粘贴访达中的文件") {
                         let urls = NSPasteboard.general.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL]
                         if let urls, !urls.isEmpty { add(urls) }
@@ -297,6 +321,7 @@ struct Workspace: View {
                 } label: { Image(systemName: "ellipsis.circle") }.fixedSize().help("队列工具")
                 Button("清空") { confirmClear = true }.disabled(files.isEmpty)
                 Button { chooseFiles() } label: { Label("添加文件", systemImage: "plus") }.keyboardShortcut("o")
+                Button { chooseFiles(folder: true) } label: { Label("添加文件夹", systemImage: "folder.badge.plus") }
             }.padding()
             Divider()
             if let removed {
@@ -321,18 +346,18 @@ struct Workspace: View {
                     Button("选择文件…") { chooseFiles() }
                 }.frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
-                TextField("搜索文件名 · 隐藏的勾选项仍会打印", text: $query)
-                    .textFieldStyle(.roundedBorder).padding(.horizontal, 12).padding(.top, 8)
+                columns
+                Divider()
                 ScrollView {
-                    LazyVStack(spacing: 8) {
+                    LazyVStack(spacing: 0) {
                         ForEach($files) { file in
-                            if query.isEmpty || file.wrappedValue.name.localizedCaseInsensitiveContains(query) { row(file) }
+                            if query.isEmpty || file.wrappedValue.name.localizedCaseInsensitiveContains(query) { row(file); Divider() }
                         }
-                    }.padding(12)
+                    }
                 }
             }
         }
-        .frame(minWidth: 475, idealWidth: 550)
+        .frame(minWidth: 542, idealWidth: 668)
     }
 
     private var detail: some View {
@@ -381,7 +406,8 @@ struct Workspace: View {
     var body: some View {
         VStack(spacing: 0) {
             HStack(spacing: 14) {
-                Label("NightPrint", systemImage: "printer.fill").font(.headline)
+                Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 28, height: 28)
+                Text("NightPrint").font(.headline)
                 Divider().frame(height: 20)
                 Text("批量打印").font(.headline).foregroundStyle(Color.accentColor)
                     .overlay(alignment: .bottom) { Capsule().fill(Color.accentColor).frame(height: 3).offset(y: 7) }
@@ -401,6 +427,12 @@ struct Workspace: View {
                     Label(folder.lastPathComponent, systemImage: "eye").lineLimit(1).truncationMode(.middle).help(folder.path)
                 }
                 Spacer()
+                TextField("搜索队列中的文件", text: $query).textFieldStyle(.roundedBorder)
+                    .focused($searchFocus).frame(minWidth: 110, maxWidth: 210)
+                    .help("⌘F 搜索。隐藏的勾选文件仍计入整批。")
+                Button { darkMode = !(darkMode ?? (systemScheme == .dark)) } label: {
+                    Image(systemName: (darkMode ?? (systemScheme == .dark)) ? "sun.max" : "moon")
+                }.help("切换外观")
                 if importing {
                     ProgressView().controlSize(.small)
                     Text("正在读取文件…")
@@ -416,11 +448,16 @@ struct Workspace: View {
                 WatchSelection(watcher: watcher)
                 Divider()
             }
-            HSplitView { queue; detail }
+            HSplitView {
+                queue.background(Color(nsColor: .controlBackgroundColor)).clipShape(RoundedRectangle(cornerRadius: 10))
+                detail.background(Color(nsColor: .controlBackgroundColor)).clipShape(RoundedRectangle(cornerRadius: 10))
+            }.padding(.horizontal, 12).padding(.bottom, 8)
             Divider()
             footer
         }
         .background(WindowLink())
+        .background(Button("搜索") { searchFocus = true }.keyboardShortcut("f").hidden())
+        .preferredColorScheme(darkMode.map { $0 ? .dark : .light })
         .disabled(importing)
         .overlay(RoundedRectangle(cornerRadius: 10).stroke(dropping ? Color.accentColor : .clear, lineWidth: 4).allowsHitTesting(false))
         .dropDestination(for: URL.self) { urls, _ in

@@ -144,6 +144,12 @@ struct CardStudio: View {
     @State private var revision = 0
     @AppStorage("savePrintHistory") private var saveHistory = true
 
+    init(history: History, sources: [URL], front: CardFace? = nil) {
+        self.history = history
+        self.sources = sources
+        _images = State(initialValue: [front, nil])
+    }
+
     private func rebuild() { result = nil; revision += 1 }
     private func choose() {
         let panel = NSOpenPanel()
@@ -183,7 +189,7 @@ struct CardStudio: View {
                     TextField("用途水印（可选）", text: $mark).textFieldStyle(.roundedBorder).onChange(of: mark) { _ in rebuild() }
                     Toggle("隐私模式 · 本次不写入 NightPrint 打印历史", isOn: $privacy).testPoint(privacy ? "private-on" : "private-off")
                 }.frame(width: 422)
-                if let result { DocumentPreview(document: result) }
+                if let result { DocumentPreview(document: result).testPoint("card-preview-\(revision)") }
                 else { Text("同纸排版预览").frame(maxWidth: .infinity, maxHeight: .infinity).background(Color(nsColor: .underPageBackgroundColor)) }
             }
             HStack {

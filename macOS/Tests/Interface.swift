@@ -86,7 +86,12 @@ extension Check {
         var crossed = card
         crossed.corners.swapAt(0, 2)
         try reject("invalid crop") { _ = try crossed.corrected() }
-        win.contentView = NSHostingView(rootView: CardStudio(history: history, sources: []))
+        win.contentView = NSHostingView(rootView: CardStudio(history: history, sources: [], front: card))
+        pump(0.6)
+        try check(marker("card-preview-0", in: win.contentView!) != nil, "UI generated ID preview")
+        try click("rotate", window: win)
+        pump(0.5)
+        try check(marker("card-preview-1", in: win.contentView!) != nil, "UI rotates and redraws card preview")
         try click("private-on", window: win)
         try check(marker("private-off", in: win.contentView!) != nil, "UI card privacy toggle")
         if FileManager.default.isExecutableFile(atPath: Office.executable.path) {
@@ -129,5 +134,32 @@ extension Check {
         watcher.scan()
         pump(3.6)
         try check(sends == [1] && watcher.pending.isEmpty, "UI auto-submit once to mock printer")
+        if FileManager.default.isExecutableFile(atPath: Office.executable.path) {
+            for name in ["A.xlsx", "B.xlsx"] {
+                try FileManager.default.copyItem(at: dir.appendingPathComponent("UI.xlsx"), to: incoming.appendingPathComponent(name))
+            }
+            watcher.scan()
+            watcher.scan()
+            func waitForConversion() throws {
+                let end = Date().addingTimeInterval(75)
+                while !watcher.loading.isEmpty && Date() < end { pump(0.1) }
+                try check(watcher.loading.isEmpty && watcher.issues.isEmpty, "watcher finished worksheet conversion")
+            }
+            try waitForConversion()
+            pump(3.4)
+            try check(!watcher.eligible && watcher.seconds == nil && sends == [1], "multi-sheet batch blocks auto-print")
+            guard let sheets = NSApp.windows.first(where: { $0 is ArrivalPanel && $0.isVisible }) else { throw PrintIssue("worksheet panel missing") }
+            sheets.makeKeyAndOrderFront(nil)
+            try click("A.xlsx-首页", window: sheets)
+            try waitForConversion()
+            try check(!watcher.eligible, "second workbook still needs selection")
+            try click("B.xlsx-明细 & 备注", window: sheets)
+            try waitForConversion()
+            let batch = try watcher.prepare(watcher.chosen).compose()
+            try check(batch.pageCount == 2 && batch.page(at: 0)?.string?.contains("FIRST") == true &&
+                      batch.page(at: 1)?.string?.contains("SECOND") == true, "two different selections on the same popup")
+            try click("print", window: sheets)
+            try check(sends == [1, 2] && watcher.pending.isEmpty, "UI confirms one merged batch to mock device")
+        }
     }
 }

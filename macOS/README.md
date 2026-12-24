@@ -1,8 +1,33 @@
-# NightPrint for macOS · 0.2.0 开发预览
+# NightPrint for macOS · 0.3.0 开发预览
 
 本分支用于验证 macOS 13 及以上版本的 Apple 芯片和 Intel Mac。Windows 正式版仍从 [Releases](https://github.com/NightShiftDev007/NightPrint/releases) 下载。
 
 在 [macOS 构建记录](https://github.com/NightShiftDev007/NightPrint/actions/workflows/macos-preview.yml?query=branch%3Amacos-preview) 选择成功的构建，登录 GitHub 后在 Artifacts 下载 NightPrint-macOS-Universal-Preview。解压后运行 `shasum -a 256 -c SHA256SUMS.txt`，打开 DMG，将 NightPrint 拖到「应用程序」。预览版只有本地临时签名，未经 Apple 公证，系统可能阻止运行。开发者也可以在已安装 Xcode 命令行工具的 Mac 上从仓库根目录运行 `bash macOS/build.sh` 本机构建。
+
+## 0.3.0 新功能
+
+主窗口沿用 Windows 版的顶部导航、队列和预览双栏，以及底部排版和打印操作。顶部统计勾选文件数、含份数的页数、排版后的输出面数及单双面用纸。系统打印面板里另选的份数或范围不会计入。
+
+### 首次使用与设置
+
+从「启动与关闭 → 保存位置 → 核对设置」完成向导，或直接使用默认设置。点击右上角齿轮或按 ⌘, 重新配置。
+
+- 默认关闭登录启动。把 NightPrint 拖到「应用程序」后再开启。macOS 提示需要批准时，在系统设置的登录项里确认。预览版的临时签名可能影响授权。
+- 点主窗口关闭按钮时，默认询问收起到菜单栏、退出程序或取消。可在设置里固定关闭方式。收起会保留当前队列和文件夹监视，退出前请手动保存需要保留的队列。
+- 只选一个根目录。模板、打印历史、队列保存对话框和默认 PDF 输出各自使用子目录。默认位置为 `~/Library/Application Support/NightPrint`。变更时只复制缺少的历史文件和模板文件，不覆盖目标中的现有记录，不移动已导出的 PDF。启动偏好与根目录位置由 macOS 用户偏好保存。
+
+### 表格和文件夹监视
+
+1. 手动添加 XLSX、XLS 或 ODS 后，在文件行点击「工作表」，分文件选择需要打印的可见表。按原始表顺序输出，不改动原文件。改选后会重新排版，原页码范围会重置。JSON 队列会保存每份文件的选表结果。需要安装下方说明的 LibreOffice。
+2. 在「文件夹监视 → 选择监视文件夹」选择可信来源，核对打印机和自动打印选项。开启后只处理新到达的文件。**如果启用自动打印且已选定打印机，普通文件和单表工作簿默认在提示出现 3 秒后直接提交。** 未配好设备时只能手动打印。
+3. 新文件稳定后合并到一个弹窗，同批共用一台打印机。移入鼠标、点击或滚动即可停止倒计时。多工作表必须逐个选表并手动确认，所在批次不自动提交。正在排版或读取失败时可取消勾选相应文件。
+4. 「取消」放弃当前提示，不移动或删除原件。「打印所选」打开系统面板，使用原始页面、各一份。「在主窗口打开」带入选中的文件和工作表，方便继续修改。未选的文件保留在提示里。已经送交系统的任务需在系统队列中管理。
+
+### 证件打印
+
+在顶部点「证件打印」，添加正面和可选的背面图片。自动找边后拖动四角微调裁剪范围，必要时旋转。右侧为实际 A4 排版效果，两面按 85.60 × 53.98 mm 输出。用途水印会合并到裁剪后的图像中。先用普通纸试打，检查实际尺寸，避免驱动再次缩放。
+
+隐私模式默认开启，跳过本次 NightPrint 打印历史。导出的文件和系统打印队列仍可能保留内容。
 
 ## 0.2.0 新功能
 
@@ -30,7 +55,7 @@
 | 分文件导出 | 选择「… → 分别导出 PDF」，指定父目录。新目录按 NightPrint、NightPrint 2 等命名，文件按队列编号。每个文件保留选页、份数、旋转，独立拼版。需要每份小册子独立装订时，请把文件份数设为 1，导出后再在系统面板设置整本份数 |
 | 扫描件和图片 | 选择文件，点击「离线 OCR」。可复制简体中文和英文识别结果，或导出带文字层的 PDF。一次处理一份原件的全部页面，已有文字的页面不叠加 OCR。要继续合并可将识别结果重新添加到队列 |
 | 打印历史 | 保存最近 200 次系统接受的打印操作，记录时间、首个文件名、文件数及输出页数。可清空记录或在齿轮菜单关闭记录。取消打印不会记入，记录不代表实体设备成功出纸 |
-| 监视文件夹 | 选择「文件夹监视 → 选择监视文件夹」。只处理当前目录新增的 PDF、图片、TXT 和 RTF。文件大小和修改时间连续两次一致后合并提示。菜单栏「打印所选」只提交选中的新增文件，各 1 份，使用原始页面。取消打印保留勾选状态，已处理的文件移出提示，未选文件继续保留。「忽略全部」不会移动或删除原件 |
+| 监视文件夹 | 支持新增的 PDF、图片、TXT、RTF 和表格。通过菜单栏查看新文件和停止监视，详见上方倒计时说明。|
 | 后台运行 | 点击「收起到菜单栏」保留队列。通过菜单栏图标恢复窗口、查看新文件、停止监视或退出。退出前请手动保存需要保留的队列 |
 
 ### 打印工具箱
@@ -43,13 +68,13 @@
 
 ### 格式和平台差异
 
-- 支持 UTF-8 TXT 和 RTF。需要 Word、Excel、PowerPoint 或 OpenDocument 时，请先安装 [LibreOffice](https://www.libreoffice.org/download/download-libreoffice/) 到 `/Applications/LibreOffice.app`。NightPrint 在本机临时目录中[转换为 PDF](https://help.libreoffice.org/latest/en-US/text/shared/guide/start_parameters.html)，不修改原件。仅导入可信文档。字体、分页和受支持格式取决于 LibreOffice。表格按转换后的页码选择，暂不按工作表选择。不能转换时请先在源应用中导出 PDF。
+- 支持 UTF-8 TXT 和 RTF。需要 Word、Excel、PowerPoint 或 OpenDocument 时，请先安装 [LibreOffice](https://www.libreoffice.org/download/download-libreoffice/) 到 `/Applications/LibreOffice.app`。NightPrint 在本机临时目录中[转换为 PDF](https://help.libreoffice.org/latest/en-US/text/shared/guide/start_parameters.html)，不修改原件。仅导入可信文档。字体、分页和受支持格式取决于 LibreOffice。XLS 和 ODS 会先转换到临时 XLSX 再选表，请核对分页与样式。不能转换时请先在源应用中导出 PDF。
 - 预览版暂不导入加密 PDF。合并或重新排版会创建新 PDF，交互表单、链接和数字签名不保证保留。请保留原件。
-- 通过 [PDFKit](https://developer.apple.com/documentation/pdfkit/pdfdocument/printoperation%28for%3Ascalingmode%3Aautorotate%3A%29) 调用系统打印面板，单双面、颜色、纸张等取决于打印机驱动。监视只在本次运行期间生效，一次一个文件夹。不会自动提交打印，需在系统面板确认。
-- 暂未移植 Windows 资源管理器集成、WPS/Office 自动化、AI 接口、证件校正、跨次续打计划及数据迁移。Windows 正式版和 macOS 预览版分别维护。
+- 通过 [PDFKit](https://developer.apple.com/documentation/pdfkit/pdfdocument/printoperation%28for%3Ascalingmode%3Aautorotate%3A%29) 调用系统打印面板，单双面、颜色、纸张等取决于打印机驱动。监视只在本次运行期间生效，一次一个文件夹。未启用自动打印时需在系统面板确认。
+- 暂未移植 Windows 资源管理器集成、WPS/Office 自动化、AI 接口、跨次续打计划及 Windows 数据迁移。Windows 正式版和 macOS 预览版分别维护。
 
 ### 构建验证
 
-构建脚本会检查文件夹监视、选页、份数、合并、拼版、文字层、原件保护和系统打印面板，并验证 [两种架构](https://developer.apple.com/documentation/apple-silicon/building-a-universal-macos-binary) 和磁盘镜像。GitHub Actions 还会挂载 DMG 并试启动应用。自动测试不会向设备提交打印任务。
+构建脚本会打开测试窗口，并使用示例图片和文档检查首次向导、证件校正、工作表选择、文件夹监视、选页、份数、合并、拼版、文字层、原件保护和系统打印面板，并验证 [两种架构](https://developer.apple.com/documentation/apple-silicon/building-a-universal-macos-binary) 和磁盘镜像。GitHub Actions 还会挂载 DMG 并试启动应用。自动测试不会向设备提交打印任务。
 
 NightPrint 基于 [PrintPile](https://github.com/xmmtr/printpile) 二次开发，界面设计灵感来自 Argus。macOS 端使用 SwiftUI、AppKit 和 PDFKit，沿用仓库的 GPLv3 许可。
