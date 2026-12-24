@@ -16,9 +16,12 @@
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 using System;
 using System.IO;
+using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
+using System.Windows.Input;
+using System.Windows.Interop;
 
 namespace BatchPrintCN
 {
@@ -76,6 +79,7 @@ namespace BatchPrintCN
         /// <summary>恢复窗口，同时保留宿主的置顶和托盘偏好。</summary>
         public static void Restore()
         {
+            CloseMenu();
             Window w = _owner;
             if (w != null)
             {
@@ -92,12 +96,14 @@ namespace BatchPrintCN
         /// <summary>退出/清理时释放图标（NotifyIcon 不 Dispose 会在托盘上留一个死图标，直到资源管理器重启）。</summary>
         public static void Dispose()
         {
+            CloseMenu();
             _resident = false;
             var image = _icon?.Icon;
             try { if (_icon != null) { _icon.Visible = false; _icon.Dispose(); } } catch { }
             image?.Dispose();
             _icon = null;
-            _menu = null;
+            _menuOwner?.Dispose();
+            _menuOwner = null;
             _owner = null;
             ExitRequested = null;
         }
@@ -180,7 +186,11 @@ namespace BatchPrintCN
             if (ni.Icon == null) ni.Icon = (System.Drawing.Icon)System.Drawing.SystemIcons.Application.Clone();
             ni.Text = TipText;
             ni.Visible = false;
-            ni.MouseClick += (s, e) => HandleClick(e.Button == System.Windows.Forms.MouseButtons.Left);
+            ni.MouseClick += (s, e) =>
+            {
+                if (e.Button == System.Windows.Forms.MouseButtons.Left) HandleClick(true);
+                else if (e.Button == System.Windows.Forms.MouseButtons.Right) HandleClick(false);
+            };
             _icon = ni;
         }
 
@@ -209,33 +219,76 @@ namespace BatchPrintCN
         // ===== 托盘菜单（WPF，随主题与语言） =====
 
         private static ContextMenu _menu;
+        private static HwndSource _menuOwner;
+
+        [DllImport("user32.dll")]
+        private static extern bool SetForegroundWindow(IntPtr window);
+
+        private static void CloseMenu()
+        {
+            var menu = _menu;
+            _menu = null;
+            if (menu != null) menu.IsOpen = false;
+        }
 
         private static ContextMenu BuildMenu()
         {
-            var m = new ContextMenu { Placement = PlacementMode.MousePoint };
+            var m = new ContextMenu { Placement = PlacementMode.MousePoint, StaysOpen = false };
             var open = new MenuItem { Header = L("s.TrayOpen") };
             open.Click += (s, e) => Restore();
             var exit = new MenuItem { Header = L("s.TrayExit") };
-            exit.Click += (s, e) => { var h = ExitRequested; if (h != null) h(); };
+            exit.Click += (s, e) => { CloseMenu(); ExitRequested?.Invoke(); };
             m.Items.Add(open);
             m.Items.Add(new Separator());
             m.Items.Add(exit);
+            m.PreviewKeyDown += (s, e) =>
+            {
+                if (e.Key != Key.Escape) return;
+                e.Handled = true;
+                m.IsOpen = false;
+            };
+            m.Closed += (s, e) =>
+            {
+                if (ReferenceEquals(_menu, m)) _menu = null;
+            };
             return m;
         }
 
         private static void ShowMenu()
         {
-            if (_menu == null || !_menu.IsOpen) _menu = BuildMenu();     // 每次重建：语言/主题切换后文字与配色都是当前的
-            _menu.Placement = PlacementMode.MousePoint;
+            if (_menu?.IsOpen == true) { CloseMenu(); return; }
+            // 主窗口可能已隐藏。让独立的托盘窗口先取得前台，再让 WPF 捕获鼠标。
+            // 若弹出后才激活窗口，Windows 会取消刚打开的菜单。
+            if (_menuOwner == null)
+            {
+                _menuOwner = new HwndSource(new HwndSourceParameters("Tray menu owner")
+                {
+                    WindowStyle = unchecked((int)0x80000000), // WS_POPUP, not WS_VISIBLE
+                    ExtendedWindowStyle = 0x80, // WS_EX_TOOLWINDOW
+                    Width = 0, Height = 0
+                });
+                _menuOwner.AddHook(MenuOwnerMessage);
+            }
+            // 用户已经切到别的应用时，不留下收不到外部点击的后台菜单。
+            if (!SetForegroundWindow(_menuOwner.Handle)) return;
+            _menu = BuildMenu();
             _menu.IsOpen = true;
+        }
+
+        private static IntPtr MenuOwnerMessage(IntPtr hwnd, int message, IntPtr wParam, IntPtr lParam, ref bool handled)
+        {
+            const int WM_ACTIVATE = 0x0006, WM_ACTIVATEAPP = 0x001C, WM_CANCELMODE = 0x001F;
+            if (message == WM_CANCELMODE || (message == WM_ACTIVATEAPP && wParam == IntPtr.Zero) ||
+                (message == WM_ACTIVATE && (wParam.ToInt64() & 0xffff) == 0))
+                CloseMenu();
+            return IntPtr.Zero;
         }
 
         /// <summary>自检/渲染取用：当前会弹出来的那份托盘菜单（含两项文字与分隔线）。</summary>
         internal static ContextMenu MenuForTest()
         {
             Ensure();
-            _menu = BuildMenu();
-            return _menu;
+            return _menu ?? BuildMenu();
         }
 
         /// <summary>自检取用：图标句柄是否真的拿到了（app.ico 随包在位）。</summary>

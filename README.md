@@ -2,15 +2,17 @@
 
 把 PDF、Office 文档、图片和文本放进同一个队列，按顺序整套打印，或排在同一张纸上。打印前可逐张核对正反面，也能直接导出可搜索的 PDF。
 
-**[下载 v1.0.5 安装包（Windows x64）](https://github.com/NightShiftDev007/NightPrint/releases/download/v1.0.5/NightPrint-1.0.5-win-x64-Setup.exe)** · [发布说明与校验文件](https://github.com/NightShiftDev007/NightPrint/releases/tag/v1.0.5) · [全部版本](https://github.com/NightShiftDev007/NightPrint/releases) · [图文指南](docs/README.md) · [完整手册](prototypes/Argus/README.md) · [更新日志](CHANGELOG.md)
+**[下载 v1.0.6 安装包（Windows x64）](https://github.com/NightShiftDev007/NightPrint/releases/download/v1.0.6/NightPrint-1.0.6-win-x64-Setup.exe)** · [发布说明与校验文件](https://github.com/NightShiftDev007/NightPrint/releases/tag/v1.0.6) · [全部版本](https://github.com/NightShiftDev007/NightPrint/releases) · [图文指南](docs/README.md) · [完整手册](prototypes/Argus/README.md) · [更新日志](CHANGELOG.md)
 
 ![NightPrint 批量打印队列，左侧排列五份文档，右侧预览年度阅读报告](docs/screenshots/nightprint-queue.png)
 
 NightPrint 由 [NightShiftDev007](https://github.com/NightShiftDev007) 基于 [PrintPile](https://github.com/xmmtr/printpile) 二次开发，界面设计灵感来自 **Argus**。文档转换和 OCR 在本机完成。
 
-## v1.0.5 更新
+## v1.0.6 更新
 
-**升级前，请按 `Ctrl+S` 保存还要继续处理的队列。** v1.0.5 不再自动保存或提示恢复上次队列。打印历史、模板和已保存的任务文件仍可使用。
+修复了主窗口收进托盘后，右键菜单可能一直停在屏幕上的问题。点击菜单外、切换窗口或按 Esc 即可收起菜单。
+
+**升级前，请按 `Ctrl+S` 保存还要继续处理的队列。** 从 v1.0.5 起，NightPrint 不再自动保存或提示恢复上次队列。打印历史、模板和已保存的任务文件仍可使用。
 
 关闭主窗口时默认询问。想暂时收起窗口，可选「最小化到托盘」，当前队列会保留，监视规则也会继续运行。NightPrint 运行期间图标常驻系统托盘，左键打开窗口，右键可退出。
 

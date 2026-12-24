@@ -6,12 +6,20 @@
 
 | 版本与说明 | 主要更新 | Windows x64 |
 | --- | --- | --- |
+| [v1.0.6](https://github.com/NightShiftDev007/NightPrint/releases/tag/v1.0.6) | 修复托盘右键菜单无法收起的问题 | [安装包](https://github.com/NightShiftDev007/NightPrint/releases/download/v1.0.6/NightPrint-1.0.6-win-x64-Setup.exe) · [SHA-256](https://github.com/NightShiftDev007/NightPrint/releases/download/v1.0.6/SHA256SUMS.txt) |
 | [v1.0.5](https://github.com/NightShiftDev007/NightPrint/releases/tag/v1.0.5) | 托盘常驻、关闭方式询问、手动保存队列 | [安装包](https://github.com/NightShiftDev007/NightPrint/releases/download/v1.0.5/NightPrint-1.0.5-win-x64-Setup.exe) · [SHA-256](https://github.com/NightShiftDev007/NightPrint/releases/download/v1.0.5/SHA256SUMS.txt) |
 | [v1.0.4](https://github.com/NightShiftDev007/NightPrint/releases/tag/v1.0.4) | 产品名称统一为 NightPrint | [安装包](https://github.com/NightShiftDev007/NightPrint/releases/download/v1.0.4/NightPrint-1.0.4-win-x64-Setup.exe) · [SHA-256](https://github.com/NightShiftDev007/NightPrint/releases/download/v1.0.4/SHA256SUMS.txt) |
 | [v1.0.3](https://github.com/NightShiftDev007/NightPrint/releases/tag/v1.0.3) | 监视文件夹托盘选表、打印边界检查与新图标 | [安装包](https://github.com/NightShiftDev007/NightPrint/releases/download/v1.0.3/NightPrint-1.0.3-win-x64-Setup.exe) · [SHA-256](https://github.com/NightShiftDev007/NightPrint/releases/download/v1.0.3/SHA256SUMS.txt) |
 | [v1.0.2](https://github.com/NightShiftDev007/NightPrint/releases/tag/v1.0.2) | 统一保存位置与历史管理 | [安装包](https://github.com/NightShiftDev007/NightPrint/releases/download/v1.0.2/NightPrint-1.0.2-win-x64-Setup.exe) · [SHA-256](https://github.com/NightShiftDev007/NightPrint/releases/download/v1.0.2/SHA256SUMS.txt) |
 
 早期版本仅提供源码标签，可查看 [v1.0.1 源码](https://github.com/NightShiftDev007/NightPrint/tree/v1.0.1) 和 [v1.0.0 源码](https://github.com/NightShiftDev007/NightPrint/tree/v1.0.0)。下载不同版本时请分开保存各自的 `SHA256SUMS.txt`。
+
+## NightPrint 1.0.6
+
+[v1.0.6 正式发布](https://github.com/NightShiftDev007/NightPrint/releases/tag/v1.0.6) · [启动与关闭](docs/settings.md#启动与关闭)
+
+- 修复主窗口隐藏后，托盘右键菜单可能一直停留在屏幕上的问题。点击菜单外、切换窗口或按 Esc 即可收起菜单，无需退出 NightPrint。
+- 收起菜单时，当前队列和文件夹监视继续保留。左键点击托盘图标仍可恢复主窗口。
 
 ## NightPrint 1.0.5
 

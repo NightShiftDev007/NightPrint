@@ -1,15 +1,15 @@
 # NightPrint 图文指南
 
-适用于 Windows 10 / 11 x64 上的 NightPrint v1.0.5。截图中的文件、打印历史、设备和目录均为示例。普通启动时队列为空，直接从右键菜单启动时会加入选中的文件。
+适用于 Windows 10 / 11 x64 上的 NightPrint v1.0.6。截图中的文件、打印历史、设备和目录均为示例。普通启动时队列为空，直接从右键菜单启动时会加入选中的文件。
 
 [下载安装包](https://github.com/NightShiftDev007/NightPrint/releases/latest) · [首次配置与设置](settings.md) · [完整使用手册](../prototypes/Argus/README.md) · [更新日志](../CHANGELOG.md)
 
 ## 校验安装包
 
-在[v1.0.5 发布页](https://github.com/NightShiftDev007/NightPrint/releases/tag/v1.0.5)下载 `NightPrint-1.0.5-win-x64-Setup.exe` 和 `SHA256SUMS.txt`，放在同一个文件夹。在该文件夹打开 PowerShell，执行以下命令。旧版请从[版本下载](../CHANGELOG.md#版本下载)获取对应清单。
+在[v1.0.6 发布页](https://github.com/NightShiftDev007/NightPrint/releases/tag/v1.0.6)下载 `NightPrint-1.0.6-win-x64-Setup.exe` 和 `SHA256SUMS.txt`，放在同一个文件夹。在该文件夹打开 PowerShell，执行以下命令。旧版请从[版本下载](../CHANGELOG.md#版本下载)获取对应清单。
 
 ```powershell
-$hash = (Get-FileHash -Algorithm SHA256 -LiteralPath .\NightPrint-1.0.5-win-x64-Setup.exe).Hash
+$hash = (Get-FileHash -Algorithm SHA256 -LiteralPath .\NightPrint-1.0.6-win-x64-Setup.exe).Hash
 $hash -eq ((Get-Content -LiteralPath .\SHA256SUMS.txt -TotalCount 1) -split '\s+')[0]
 ```
 
@@ -19,7 +19,7 @@ $hash -eq ((Get-Content -LiteralPath .\SHA256SUMS.txt -TotalCount 1) -split '\s+
 
 **升级前请用旧版的 `Ctrl+S` 保存待办任务。** 新版不再加载旧队列快照。退出旧版 NightPrint，包括托盘中的实例，再运行安装包。已有安装版建议沿用原安装目录。若之前使用便携预览版，请先备份原目录中的任务、模板和历史。安装版默认使用独立的数据目录，可在[数据与历史](settings.md#数据与历史)中核对位置。
 
-启动后在「设置 → 关于 NightPrint」中核对版本号 1.0.5。已启用文件夹监视时，请先确认监视路径与目标设备。
+启动后在「设置 → 关于 NightPrint」中核对版本号 1.0.6。已启用文件夹监视时，请先确认监视路径与目标设备。
 
 ![NightPrint 正式版的应用图标、版本号与项目来源](screenshots/nightprint-about.png)
 

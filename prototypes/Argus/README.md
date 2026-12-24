@@ -2,7 +2,7 @@
 
 基于 [PrintPile](https://github.com/xmmtr/printpile) 二次开发，界面设计灵感来自 Argus。安装包与更新请前往 [本项目 Releases](https://github.com/NightShiftDev007/NightPrint/releases)。
 
-**适用版本 v1.0.5 · Windows 10 / 11 x64**　[快速入门](../../docs/README.md) · [设置指南](../../docs/settings.md) · [队列工具](#队列工具) · [打印工具箱](#打印工具箱) · [离线 OCR](#离线文字识别) · [PDF 导出](#pdf-导出)
+**适用版本 v1.0.6 · Windows 10 / 11 x64**　[快速入门](../../docs/README.md) · [设置指南](../../docs/settings.md) · [队列工具](#队列工具) · [打印工具箱](#打印工具箱) · [离线 OCR](#离线文字识别) · [PDF 导出](#pdf-导出)
 
 ## 安装与运行
 
