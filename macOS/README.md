@@ -2,7 +2,13 @@
 
 本分支用于验证 macOS 13 及以上版本的 Apple 芯片和 Intel Mac。Windows 正式版仍从 [Releases](https://github.com/NightShiftDev007/NightPrint/releases) 下载。
 
-在 [macOS 构建记录](https://github.com/NightShiftDev007/NightPrint/actions/workflows/macos-preview.yml?query=branch%3Amacos-preview) 选择成功的构建，登录 GitHub 后在 Artifacts 下载 NightPrint-macOS-Universal-Preview。解压后运行 `shasum -a 256 -c SHA256SUMS.txt`，打开 DMG，将 NightPrint 拖到「应用程序」。预览版只有本地临时签名，未经 Apple 公证，系统可能阻止运行。开发者也可以在已安装 Xcode 命令行工具的 Mac 上从仓库根目录运行 `bash macOS/build.sh` 本机构建。
+在 [macOS 构建记录](https://github.com/NightShiftDev007/NightPrint/actions/workflows/macos-preview.yml?query=branch%3Amacos-preview) 选择成功的构建，登录 GitHub 后在 Artifacts 下载 NightPrint-macOS-Universal-Preview。解压后可运行 `shasum -a 256 -c SHA256SUMS.txt` 校验。
+
+1. 如果已挂载旧安装镜像，先在访达侧栏推出旧卷。更新之前请退出正在运行的 NightPrint。
+2. 双击 DMG，在安装窗口中将左边的 NightPrint 图标沿箭头拖到右边的「应用程序」文件夹。
+3. 等复制结束，推出磁盘映像，从「应用程序」打开 NightPrint。预览版只有本地临时签名，未经 Apple 公证，系统可能阻止运行。
+
+开发者可在已安装 Xcode 命令行工具和 Python 3.11 或更高版本的 Mac 上从仓库根目录运行 `bash macOS/build.sh`。打包脚本使用临时 Python 环境生成访达布局，构建时需要联网下载依赖。使用安装包无需安装 Python。
 
 ## 0.3.0 新功能
 

@@ -28,10 +28,8 @@ lipo -create "$work/arm64" "$work/x86_64" -output "$exe"
 lipo "$exe" -verify_arch arm64 x86_64
 codesign --force --sign - "$app"
 codesign --verify --strict --verbose "$app"
-ln -s /Applications "$work/volume/Applications"
 dmg=NightPrint-macOS-Universal-Preview.dmg
-hdiutil create -ov -volname "NightPrint Preview" -srcfolder "$work/volume" -format UDZO "$out/$dmg"
-hdiutil verify "$out/$dmg"
+bash macOS/Installer/package.sh "$app" "$out/$dmg"
 cd "$out"
 shasum -a 256 "$dmg" > SHA256SUMS.txt
 shasum -a 256 -c SHA256SUMS.txt
