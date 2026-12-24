@@ -28,6 +28,18 @@ jobs:
             done
             exit 1
           }
+      - name: Launch the packaged app without submitting print jobs
+        run: |
+          set -eu
+          mount=$(mktemp -d)
+          hdiutil attach artifacts/macOS/*.dmg -readonly -nobrowse -mountpoint "$mount"
+          trap 'hdiutil detach "$mount"' EXIT
+          "$mount/NightPrint.app/Contents/MacOS/NightPrint" &
+          pid=$!
+          sleep 5
+          kill -0 "$pid"
+          kill -TERM "$pid"
+          wait "$pid" || true
       - uses: actions/upload-artifact@v4
         with:
           name: NightPrint-macOS-Universal-Preview

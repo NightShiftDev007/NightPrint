@@ -10,7 +10,7 @@ struct NightPrintApp: App {
             Workspace(watcher: watcher).frame(minWidth: 1000, minHeight: 575)
         }
         .defaultSize(width: 1160, height: 735)
-        MenuBarExtra("NightPrint", systemImage: watcher.pending.isEmpty ? "printer" : "printer.fill.badge.ellipsis") {
+        MenuBarExtra("NightPrint", systemImage: watcher.pending.isEmpty ? "printer" : "tray.full.fill") {
             TrayMenu(watcher: watcher)
         }
     }
@@ -48,12 +48,22 @@ struct Workspace: View {
     @State private var preview: PDFDocument?
     @State private var confirmClear = false
     @State private var dropping = false
+    @State private var importing = false
 
     private var selectedFile: QueueFile? {
         files.first { $0.id == selected }
     }
 
     private func add(_ urls: [URL]) {
+        guard !importing else { return }
+        importing = true
+        Task { @MainActor in
+            defer { importing = false }
+            await enqueue(urls)
+        }
+    }
+
+    @MainActor private func enqueue(_ urls: [URL]) async {
         var errors = [String]()
         for url in expandFolders(urls) {
             let resolved = url.standardizedFileURL.resolvingSymlinksInPath()
@@ -62,9 +72,10 @@ struct Workspace: View {
                 continue
             }
             do {
-                let item = try QueueFile(resolved)
+                let item = try await QueueFile.read(resolved)
                 files.append(item)
                 selected = item.id
+                await Task.yield()
             } catch { errors.append("\(url.lastPathComponent) · \(error.localizedDescription)") }
         }
         if !errors.isEmpty {
@@ -77,7 +88,10 @@ struct Workspace: View {
         panel.allowsMultipleSelection = true
         panel.canChooseDirectories = folder
         panel.canChooseFiles = !folder
-        if !folder { panel.allowedContentTypes = [.pdf, .png, .jpeg, .heic, .plainText, .rtf] }
+        if !folder {
+            panel.allowedContentTypes = [.pdf, .png, .jpeg, .heic, .plainText, .rtf] +
+                Office.extensions.compactMap { UTType(filenameExtension: $0) }
+        }
         panel.prompt = "添加到队列"
         if panel.runModal() == .OK { add(panel.urls) }
     }
@@ -172,13 +186,17 @@ struct Workspace: View {
                     Divider()
                     Button("保存队列…") { perform { try TaskFile.save(files, layout: layout) } }.disabled(files.isEmpty)
                     Button("打开队列…") {
-                        perform {
-                            if let task = try TaskFile.open() {
+                        guard let url = TaskFile.choose() else { return }
+                        importing = true
+                        Task { @MainActor in
+                            defer { importing = false }
+                            do {
+                                let task = try await TaskFile.open(url)
                                 files = task.0
                                 selected = files.first?.id
                                 layout = task.1
                                 query = ""
-                            }
+                            } catch { message = error.localizedDescription }
                         }
                     }
                 } label: { Image(systemName: "ellipsis.circle") }.fixedSize().help("队列工具")
@@ -191,6 +209,7 @@ struct Workspace: View {
                     Image(systemName: "tray.and.arrow.down").font(.system(size: 38)).foregroundStyle(Color.accentColor)
                     Text("将文件拖到这里").font(.title3.bold())
                     Text("PDF、图片、文本或文件夹").foregroundStyle(.secondary)
+                    Text("Office 文档需本机安装 LibreOffice").font(.caption).foregroundStyle(.secondary)
                     Button("选择文件…") { chooseFiles() }
                 }.frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
@@ -267,6 +286,10 @@ struct Workspace: View {
                     Label(folder.lastPathComponent, systemImage: "eye").help(folder.path)
                 }
                 Spacer()
+                if importing {
+                    ProgressView().controlSize(.small)
+                    Text("正在读取文件…")
+                }
                 Button("收起到菜单栏") { NSApp.hide(nil) }
                 Menu {
                     Toggle("保存打印历史", isOn: $saveHistory)
@@ -282,9 +305,10 @@ struct Workspace: View {
             Divider()
             footer
         }
+        .disabled(importing)
         .overlay(RoundedRectangle(cornerRadius: 10).stroke(dropping ? Color.accentColor : .clear, lineWidth: 4).allowsHitTesting(false))
         .dropDestination(for: URL.self) { urls, _ in
-            guard !urls.isEmpty, preview == nil else { return false }
+            guard !urls.isEmpty, preview == nil, !importing else { return false }
             add(urls)
             return true
         } isTargeted: { dropping = $0 }
@@ -292,7 +316,7 @@ struct Workspace: View {
         .onChange(of: watcher.failure) { failure in if let failure { message = failure } }
         .sheet(isPresented: $showHistory) { HistoryView(history: history) }
         .sheet(isPresented: $showOCR) {
-            if let file = selectedFile { OCRView(document: file.source) }
+            if let file = selectedFile { OCRView(document: file.source, sources: files.map(\.url)) }
         }
         .confirmationDialog("清空队列？原文件将保留。", isPresented: $confirmClear, titleVisibility: .visible) {
             Button("清空队列", role: .destructive) { files.removeAll(); selected = nil }

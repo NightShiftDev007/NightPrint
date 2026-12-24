@@ -16,6 +16,13 @@ struct QueueFile: Identifiable {
     var copies = 1
     var name: String { url.lastPathComponent }
 
+    static func read(_ url: URL) async throws -> QueueFile {
+        if isOfficeSource(url) {
+            return try await Task.detached(priority: .userInitiated) { try QueueFile(url) }.value
+        }
+        return try QueueFile(url)
+    }
+
     init(_ url: URL) throws {
         self.url = url
         guard url.isFileURL else { throw PrintIssue("请添加本地文件。") }
@@ -34,6 +41,10 @@ struct QueueFile: Identifiable {
             source = PDFDocument()
             source.insert(page, at: 0)
         default:
+            if isOfficeSource(url) {
+                source = try Office.convert(url)
+                return
+            }
             throw PrintIssue("支持 PDF、图片、TXT、RTF。其他文档请先导出为 PDF。")
         }
     }

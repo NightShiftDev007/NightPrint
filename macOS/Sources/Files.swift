@@ -18,9 +18,15 @@ func expandFolders(_ urls: [URL]) -> [URL] {
               let children = FileManager.default.enumerator(at: url, includingPropertiesForKeys: [.isRegularFileKey, .isSymbolicLinkKey],
                                                           options: [.skipsHiddenFiles, .skipsPackageDescendants])
         else { return [url] }
-        return children.compactMap { $0 as? URL }.filter(printSource)
+        return children.compactMap { $0 as? URL }.filter { printSource($0) || isOfficeSource($0) }
             .sorted { $0.path.localizedStandardCompare($1.path) == .orderedAscending }
     }
+}
+
+func isOfficeSource(_ url: URL) -> Bool {
+    guard Office.extensions.contains(url.pathExtension.lowercased()), !url.lastPathComponent.hasPrefix("~"),
+          let values = try? url.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey]) else { return false }
+    return values.isRegularFile == true && values.isSymbolicLink != true
 }
 
 func textDocument(_ url: URL) throws -> PDFDocument {
@@ -77,11 +83,14 @@ struct TaskFile: Codable {
         try JSONEncoder().encode(task).write(to: url, options: .atomic)
     }
 
-    static func open() throws -> ([QueueFile], LayoutMode)? {
+    static func choose() -> URL? {
         let panel = NSOpenPanel()
         panel.allowedContentTypes = [.json]
         panel.message = "打开后将读取记录中的文件并替换当前队列。请先保存当前队列，仅打开可信任务。"
-        guard panel.runModal() == .OK, let url = panel.url else { return nil }
+        return panel.runModal() == .OK ? panel.url : nil
+    }
+
+    static func open(_ url: URL) async throws -> ([QueueFile], LayoutMode) {
         let task = try JSONDecoder().decode(TaskFile.self, from: Data(contentsOf: url))
         guard task.version == 1, let mode = LayoutMode(rawValue: task.layout), !task.items.isEmpty else {
             throw PrintIssue("不支持的队列格式。")
@@ -89,10 +98,10 @@ struct TaskFile: Codable {
         var files = [QueueFile]()
         for item in task.items {
             let path = URL(fileURLWithPath: item.path)
-            guard item.path.hasPrefix("/"), printSource(path), (1...99).contains(item.copies) else {
+            guard item.path.hasPrefix("/"), printSource(path) || isOfficeSource(path), (1...99).contains(item.copies) else {
                 throw PrintIssue("文件缺失或参数有误，已保留原队列。\n\(item.path)")
             }
-            var file = try QueueFile(path)
+            var file = try await QueueFile.read(path)
             file.range = item.range
             file.copies = item.copies
             file.included = item.included

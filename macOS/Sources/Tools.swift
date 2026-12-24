@@ -2,6 +2,7 @@ import AppKit
 import PDFKit
 import Vision
 import SwiftUI
+import CoreText
 
 enum LayoutMode: String, CaseIterable {
     case original = "原始页面"
@@ -49,22 +50,69 @@ enum LayoutMode: String, CaseIterable {
 }
 
 enum OfflineOCR {
-    static func recognize(_ image: CGImage) throws -> String {
+    struct Line {
+        let text: String
+        let bounds: CGRect
+    }
+    static func recognize(_ image: CGImage) throws -> [Line] {
         let request = VNRecognizeTextRequest()
         request.recognitionLevel = .accurate
         request.recognitionLanguages = ["zh-Hans", "en-US"]
         request.usesLanguageCorrection = true
         try VNImageRequestHandler(cgImage: image, options: [:]).perform([request])
-        return (request.results ?? []).compactMap { $0.topCandidates(1).first?.string }.joined(separator: "\n")
+        return (request.results ?? []).compactMap { observation in
+            guard let text = observation.topCandidates(1).first?.string else { return nil }
+            return Line(text: text, bounds: observation.boundingBox)
+        }
+    }
+
+    static func searchablePage(_ page: PDFPage, lines: [Line]) throws -> PDFPage {
+        let failed = PrintIssue("无法生成文字层。")
+        if lines.isEmpty || !(page.string ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            guard let copy = page.copy() as? PDFPage else { throw failed }
+            return copy
+        }
+        let size = page.bounds(for: .cropBox).size
+        let rotated = page.rotation % 180 != 0
+        var rect = CGRect(origin: .zero, size: rotated ? CGSize(width: size.height, height: size.width) : size)
+        let data = NSMutableData()
+        guard let sink = CGDataConsumer(data: data), let ctx = CGContext(consumer: sink, mediaBox: &rect, nil) else { throw failed }
+        ctx.beginPDFPage(nil)
+        ctx.saveGState()
+        page.draw(with: .cropBox, to: ctx)
+        ctx.restoreGState()
+        for text in lines {
+            let box = text.bounds.applying(CGAffineTransform(scaleX: rect.width, y: rect.height))
+            guard box.width > 0, box.height > 0 else { continue }
+            let line = CTLineCreateWithAttributedString(NSAttributedString(string: text.text, attributes: [.font: NSFont.systemFont(ofSize: box.height)]))
+            var ascent: CGFloat = 0, descent: CGFloat = 0
+            let width = CGFloat(CTLineGetTypographicBounds(line, &ascent, &descent, nil))
+            guard width > 0 else { continue }
+            ctx.saveGState()
+            ctx.translateBy(x: box.minX, y: box.minY)
+            ctx.scaleBy(x: box.width / width, y: box.height / max(1, ascent + descent))
+            ctx.textMatrix = .identity
+            ctx.textPosition = CGPoint(x: 0, y: descent)
+            ctx.setTextDrawingMode(.invisible)
+            CTLineDraw(line, ctx)
+            ctx.restoreGState()
+        }
+        ctx.endPDFPage()
+        ctx.closePDF()
+        guard let output = PDFDocument(data: data as Data)?.page(at: 0)?.copy() as? PDFPage else { throw failed }
+        return output
     }
 }
 
 struct OCRView: View {
     let document: PDFDocument
+    let sources: [URL]
     @Environment(\.dismiss) private var dismiss
     @State private var text = ""
     @State private var processed = 0
     @State private var done = false
+    @State private var resultPDF = PDFDocument()
+    @State private var errorText: String?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -72,6 +120,15 @@ struct OCRView: View {
                 Label("离线文字识别", systemImage: "text.viewfinder").font(.headline)
                 Spacer()
                 Text("\(processed) / \(document.pageCount) 页").monospacedDigit()
+                Button("导出识别 PDF") {
+                    let panel = NSSavePanel()
+                    panel.allowedContentTypes = [.pdf]
+                    panel.nameFieldStringValue = "NightPrint-OCR.pdf"
+                    if panel.runModal() == .OK, let url = panel.url {
+                        do { try exportPDF(resultPDF, to: url, sources: sources) }
+                        catch { errorText = error.localizedDescription }
+                    }
+                }.disabled(!done || resultPDF.pageCount != document.pageCount)
                 Button("复制文字") {
                     NSPasteboard.general.clearContents()
                     NSPasteboard.general.setString(text, forType: .string)
@@ -79,9 +136,12 @@ struct OCRView: View {
                 Button(done ? "完成" : "停止并关闭") { dismiss() }.keyboardShortcut(.cancelAction)
             }
             if !done { ProgressView(value: Double(processed), total: Double(document.pageCount)) }
-            TextEditor(text: $text).font(.body)
-            Text("识别所选原件的全部页面。处理在本机进行，请对照原件核对结果。").foregroundStyle(.secondary)
+            ScrollView { Text(text).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading) }.frame(maxHeight: .infinity)
+            Text("处理所选原件的全部页面。仅在无文字层的页面添加识别结果，请对照原件核对。").foregroundStyle(.secondary)
         }.padding().frame(width: 680, height: 500)
+        .alert("导出失败", isPresented: Binding(get: { errorText != nil }, set: { if !$0 { errorText = nil } })) {
+            Button("好") { errorText = nil }
+        } message: { Text(errorText ?? "") }
         .task {
             for index in 0..<document.pageCount {
                 if Task.isCancelled { return }
@@ -94,7 +154,9 @@ struct OCRView: View {
                     let result = try await Task.detached(priority: .userInitiated) {
                         try OfflineOCR.recognize(image)
                     }.value
-                    text += "第 \(index + 1) 页\n" + (result.isEmpty ? "未识别到文字" : result) + "\n\n"
+                    if Task.isCancelled { return }
+                    resultPDF.insert(try OfflineOCR.searchablePage(page, lines: result), at: resultPDF.pageCount)
+                    text += "第 \(index + 1) 页\n" + (result.isEmpty ? "未识别到文字" : result.map(\.text).joined(separator: "\n")) + "\n\n"
                 } catch { text += "第 \(index + 1) 页 · \(error.localizedDescription)\n\n" }
                 processed = index + 1
             }

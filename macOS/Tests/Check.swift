@@ -70,5 +70,18 @@ struct Check {
         watch.stop()
         try check(try QueueFile(txt).source.pageCount > 1, "plain text pagination")
         try check(expandFolders([dir]).count == 4, "folder import")
+        let textDocument = try QueueFile(txt).source
+        let textPage = textDocument.page(at: 0)!
+        let bitmap = textPage.thumbnail(of: CGSize(width: 1200, height: 1700), for: .cropBox)
+        guard let pixels = bitmap.cgImage(forProposedRect: nil, context: nil, hints: nil) else { throw PrintIssue("OCR fixture failed") }
+        let lines = try OfflineOCR.recognize(pixels)
+        try check(lines.contains { $0.text.lowercased().contains("nightprint") }, "Vision offline OCR")
+        let scan = PDFPage(image: bitmap)!
+        let searchable = try OfflineOCR.searchablePage(scan, lines: lines)
+        let ocr = PDFDocument()
+        ocr.insert(searchable, at: 0)
+        let ocrURL = dir.appendingPathComponent("ocr.pdf")
+        try exportPDF(ocr, to: ocrURL, sources: [txt, url])
+        try check(PDFDocument(url: ocrURL)?.string?.lowercased().contains("nightprint") == true, "searchable OCR layer")
     }
 }
