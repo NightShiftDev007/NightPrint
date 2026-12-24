@@ -110,6 +110,12 @@ struct Check {
         let exportedText = PDFDocument(url: ocrURL)?.string ?? ""
         try check(exportedText.lowercased().contains("nightprint"), "searchable OCR layer, read back: \(exportedText.prefix(100))")
         try checkToolbox(merged, first: first, photo: photo, dir: dir)
+        NSApp.setActivationPolicy(.regular)
+        NSApp.finishLaunching()
+        NSApp.activate(ignoringOtherApps: true)
+        if ProcessInfo.processInfo.environment["NIGHTPRINT_CHECK_INSTALL"] == "1" {
+            try exerciseInstaller(dir)
+        }
         try checkWorkbooks(dir)
         try exerciseUI(dir, image: pixels)
     }

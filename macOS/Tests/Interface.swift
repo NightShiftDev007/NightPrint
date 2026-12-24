@@ -46,9 +46,6 @@ extension Check {
     }
 
     @MainActor static func exerciseUI(_ dir: URL, image: CGImage) throws {
-        NSApp.setActivationPolicy(.regular)
-        NSApp.finishLaunching()
-        NSApp.activate(ignoringOtherApps: true)
         let root = dir.appendingPathComponent("local")
         let defaults = UserDefaults.standard
         let keys = ["storageRoot", "setupDone", "closeAction", "savePrintHistory"]

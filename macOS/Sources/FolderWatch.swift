@@ -133,6 +133,11 @@ final class FolderWatch: ObservableObject {
     }
 
     private func loadSheet(_ url: URL, sheets: [String]?) {
+        guard Office.available else {
+            issues[url] = "需要 LibreOffice 才能读取此表格。"
+            pause()
+            return
+        }
         let ticket = UUID()
         tickets[url] = ticket
         loading.insert(url)
@@ -150,6 +155,18 @@ final class FolderWatch: ObservableObject {
                 self.loading.remove(url)
                 self.pause()
             }
+        }
+    }
+
+    var requiresOffice: Bool {
+        pending.contains { isOfficeSource($0) && items[$0] == nil && !loading.contains($0) && issues[$0] != nil }
+    }
+
+    func retryOffice() {
+        guard Office.available, requiresOffice else { return }
+        pause()
+        for url in pending where isOfficeSource(url) && items[url] == nil && !loading.contains(url) {
+            loadSheet(url, sheets: nil)
         }
     }
 
@@ -330,6 +347,14 @@ struct ArrivalView: View {
                 }
             }
             if let failure = watcher.failure { Text(failure).foregroundStyle(.red).lineLimit(2) }
+            if watcher.requiresOffice {
+                Button(Office.available ? "重新读取表格" : "安装 LibreOffice 并读取表格…") {
+                    watcher.pause()
+                    Task { @MainActor in
+                        if await OfficeSetup.shared.ensure() { watcher.retryOffice() }
+                    }
+                }
+            }
             Picker("打印机", selection: Binding(get: { watcher.printer }, set: { watcher.pause(); watcher.printer = $0 })) {
                 Text("系统打印面板").tag("")
                 ForEach(NSPrinter.printerNames, id: \.self) { Text($0).tag($0) }

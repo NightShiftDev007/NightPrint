@@ -16,10 +16,11 @@ for size in 16 32 128 256 512; do
 done
 iconutil -c icns "$work/NightPrint.iconset" -o "$app/Contents/Resources/NightPrint.icns"
 xcrun swiftc -swift-version 5 -D NIGHTPRINT_QA -parse-as-library macOS/Sources/*.swift macOS/Tests/*.swift -o "$work/check"
-if [[ "${1:-}" == "--ci" && "${GITHUB_ACTIONS:-}" == "true" && ! -x /Applications/LibreOffice.app/Contents/MacOS/soffice ]]; then
-    brew install --cask libreoffice || brew install --cask libreoffice-still
+if [[ "${1:-}" == "--ci" && "${GITHUB_ACTIONS:-}" == "true" ]]; then
+    NIGHTPRINT_CHECK_INSTALL=1 "$work/check" "$icon"
+else
+    "$work/check" "$icon"
 fi
-"$work/check" "$icon"
 for arch in arm64 x86_64; do
     xcrun swiftc -swift-version 5 -parse-as-library -O -target "${arch}-apple-macos13.0" macOS/Sources/*.swift -o "$work/$arch"
 done

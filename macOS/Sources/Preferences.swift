@@ -73,6 +73,7 @@ struct PreferencesView: View {
     @State private var keep = UserDefaults.standard.object(forKey: "savePrintHistory") as? Bool ?? true
     @State private var message: String?
     @State private var approval = false
+    @State private var officeReady = Office.available
     private let pages = ["启动与关闭", "保存位置", "核对设置"]
 
     private func finish() {
@@ -118,6 +119,17 @@ struct PreferencesView: View {
                             ForEach(CloseChoice.allCases, id: \.self) { choice in Text(choice.rawValue).tag(choice) }
                         }
                         Text("收起后保留当前队列和文件夹监视。完全退出前请手动保存队列。").foregroundStyle(.secondary)
+                        Divider()
+                        HStack {
+                            Label("Office 文档支持", systemImage: "doc.text")
+                            Spacer()
+                            if officeReady { Label("LibreOffice 已安装", systemImage: "checkmark.circle").foregroundStyle(.green) }
+                            else {
+                                Button("安装 LibreOffice…") {
+                                    Task { @MainActor in officeReady = await OfficeSetup.shared.ensure() }
+                                }
+                            }
+                        }
                     } else if step == 1 {
                         HStack {
                             Label("保存位置", systemImage: "folder").font(.headline)

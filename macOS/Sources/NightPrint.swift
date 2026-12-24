@@ -92,11 +92,19 @@ struct Workspace: View {
 
     @MainActor private func enqueue(_ urls: [URL]) async {
         var errors = [String]()
+        var skipOffice = false
         for url in expandFolders(urls) {
             let resolved = url.standardizedFileURL.resolvingSymlinksInPath()
             if let existing = files.first(where: { $0.url == resolved }) {
                 selected = existing.id
                 continue
+            }
+            if isOfficeSource(resolved) && !Office.available {
+                if skipOffice { continue }
+                guard await OfficeSetup.shared.ensure() else {
+                    skipOffice = true
+                    continue
+                }
             }
             do {
                 let item = try await QueueFile.read(resolved)
@@ -315,7 +323,8 @@ struct Workspace: View {
                                 selected = files.first?.id
                                 layout = task.1
                                 query = ""
-                            } catch { message = error.localizedDescription }
+                            } catch is CancellationError { return }
+                            catch { message = error.localizedDescription }
                         }
                     }
                 } label: { Image(systemName: "ellipsis.circle") }.fixedSize().help("队列工具")
@@ -342,7 +351,8 @@ struct Workspace: View {
                     Image(systemName: "tray.and.arrow.down").font(.system(size: 38)).foregroundStyle(Color.accentColor)
                     Text("将文件拖到这里").font(.title3.bold())
                     Text("PDF、图片、文本或文件夹").foregroundStyle(.secondary)
-                    Text("Office 文档需本机安装 LibreOffice").font(.caption).foregroundStyle(.secondary)
+                    Text(Office.available ? "LibreOffice 已就绪，可添加 Office 文档" : "首次添加 Office 文档时可一键安装 LibreOffice")
+                        .font(.caption).foregroundStyle(.secondary)
                     Button("选择文件…") { chooseFiles() }
                 }.frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
@@ -466,6 +476,9 @@ struct Workspace: View {
             return true
         } isTargeted: { dropping = $0 }
         .onOpenURL { url in add([url]) }
+        .onReceive(NotificationCenter.default.publisher(for: .officeReady)) { _ in
+            watcher.retryOffice()
+        }
         .onAppear {
             watcher.history = history
             watcher.showMain = {

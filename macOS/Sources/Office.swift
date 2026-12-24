@@ -3,7 +3,20 @@ import PDFKit
 
 enum Office {
     static let extensions: Set<String> = ["doc", "docx", "xls", "xlsx", "ppt", "pptx", "odt", "ods", "odp"]
-    static let executable = URL(fileURLWithPath: "/Applications/LibreOffice.app/Contents/MacOS/soffice")
+    #if NIGHTPRINT_QA
+    static var isolatedApplications: URL?
+    #endif
+
+    static func binary(in app: URL) -> URL { app.appendingPathComponent("Contents/MacOS/soffice") }
+    static var executable: URL {
+        let personal = binary(in: OfficeInstaller.destination)
+        #if NIGHTPRINT_QA
+        if isolatedApplications != nil { return personal }
+        #endif
+        let system = binary(in: URL(fileURLWithPath: "/Applications/LibreOffice.app"))
+        return FileManager.default.isExecutableFile(atPath: system.path) ? system : personal
+    }
+    static var available: Bool { FileManager.default.isExecutableFile(atPath: executable.path) }
 
 
     static let spreadsheets: Set<String> = ["xls", "xlsx", "ods"]
@@ -88,8 +101,8 @@ enum Office {
 
     static func convert(_ url: URL, selection: [String]? = nil) throws -> (PDFDocument, Workbook?) {
         let fm = FileManager.default
-        guard fm.isExecutableFile(atPath: executable.path) else {
-            throw PrintIssue("请将 LibreOffice 安装到「应用程序」，或用原应用将文档导出为 PDF 后再添加。")
+        guard available else {
+            throw PrintIssue("缺少 LibreOffice，可从 NightPrint 设置中安装。")
         }
         let root = fm.temporaryDirectory.appendingPathComponent("NightPrint-\(UUID().uuidString)", isDirectory: true)
         try fm.createDirectory(at: root, withIntermediateDirectories: false, attributes: [.posixPermissions: 0o700])

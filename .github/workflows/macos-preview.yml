@@ -14,7 +14,7 @@ concurrency:
 jobs:
   build:
     runs-on: macos-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
         with:
@@ -37,13 +37,10 @@ jobs:
             exit 1
           }
       - name: Test and build universal app
-        env:
-          HOMEBREW_NO_AUTO_UPDATE: "1"
-          HOMEBREW_NO_INSTALL_CLEANUP: "1"
         run: |
           set -o pipefail
           bash macOS/build.sh --ci 2>&1 | tee "$RUNNER_TEMP/build.log" || {
-            tail -9 "$RUNNER_TEMP/build.log" | while IFS= read -r line; do
+            grep -E 'error:|Fatal error|^Error|exception|failed|^INSTALL' "$RUNNER_TEMP/build.log" | tail -9 | while IFS= read -r line; do
               echo "::error::$line"
             done
             exit 1

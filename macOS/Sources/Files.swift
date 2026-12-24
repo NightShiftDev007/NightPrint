@@ -104,6 +104,9 @@ struct TaskFile: Codable {
             guard item.path.hasPrefix("/"), printSource(path) || isOfficeSource(path), (1...99).contains(item.copies) else {
                 throw PrintIssue("文件缺失或参数有误，已保留原队列。\n\(item.path)")
             }
+            if isOfficeSource(path) && !Office.available {
+                guard await OfficeSetup.shared.ensure() else { throw CancellationError() }
+            }
             var file = try await QueueFile.read(path, sheets: item.sheets)
             file.range = item.range
             file.copies = item.copies
