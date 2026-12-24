@@ -27,7 +27,7 @@ xcrun swift "$here/Background.swift" "$temp"
 
 # Write the alias on the same volume that Finder will read after compression.
 size=$(( $(du -sk "$app" | cut -f1) / 1024 + 48 ))
-hdiutil create -size "${size}m" -fs HFS+ -volname NightPrint -format UDRW "$temp/volume.dmg"
+hdiutil create -size "${size}m" -fs HFS+ -volname NightPrint "$temp/volume.dmg"
 hdiutil attach "$temp/volume.dmg" -nobrowse -mountpoint "$volume"
 mounted=1
 ditto "$app" "$volume/NightPrint.app"
