@@ -40,7 +40,13 @@ struct DocumentPreview: NSViewRepresentable {
 struct Workspace: View {
     @ObservedObject var watcher: FolderWatch
     let history: History
-    @State private var showHistory = false
+    @State private var section = Destination.queue
+    @State private var librarySearch = ""
+    @State private var inspect = false
+    @State private var printerSheet = false
+    @State private var studio: StudioInput?
+    @AppStorage("queuePrinter") private var printer = ""
+    @AppStorage("keepTaskPaths") private var remember = false
     @State private var showOCR = false
     @State private var layout = LayoutMode.original
     @AppStorage("savePrintHistory") private var saveHistory = true
@@ -55,7 +61,6 @@ struct Workspace: View {
     @State private var confirmClear = false
     @State private var dropping = false
     @State private var importing = false
-    @State private var showTemplates = false
     @State private var showSettings = !UserDefaults.standard.bool(forKey: "setupDone")
     @State private var showCard = false
     @State private var sheets: QueueFile?
@@ -66,7 +71,7 @@ struct Workspace: View {
 
     private var canImport: Bool {
         !importing && !waiting.isEmpty && preview == nil && toolbox == nil && picking == nil
-            && !showHistory && !showTemplates && !showOCR && !confirmClear && message == nil
+            && studio == nil && !inspect && !printerSheet && !showOCR && !confirmClear && message == nil
             && !showSettings && !showCard && sheets == nil
     }
 
@@ -80,6 +85,7 @@ struct Workspace: View {
 
     private func drainImports() {
         guard canImport else { return }
+        navigate(.queue)
         let urls = waiting
         waiting.removeAll()
         importing = true
@@ -185,20 +191,73 @@ struct Workspace: View {
         NSWorkspace.shared.open(folder)
     }
 
-    private func openToolbox() throws {
+    private func navigate(_ tab: Destination) {
+        librarySearch = ""
+        section = tab
+    }
+
+    private func launch(_ tool: StudioTool) {
+        perform {
+            switch tool {
+            case .proof: try openToolbox(.proof)
+            case .resume: try openToolbox(.resume)
+            case .duplex: try openToolbox(.duplex)
+            case .printer: printerSheet = true
+            case .usage: navigate(.history)
+            case .settings: showSettings = true
+            case .card: showCard = true
+            case .ocr:
+                guard selectedFile != nil else { throw PrintIssue("请先在队列中选择原件。") }
+                showOCR = true
+            case .check:
+                guard files.contains(where: { $0.included }) else { throw PrintIssue("请先勾选文件。") }
+                inspect = true
+            case .preview: preview = try layout.render(PrintBatch(files).compose())
+            case .export: try save(layout.render(PrintBatch(files).compose()))
+            case .separate: try exportFiles()
+            case .calibration: studio = try StudioInput(tool,batch:nil)
+            default: studio = try StudioInput(tool,batch:PrintBatch(files))
+            }
+        }
+    }
+
+    private func reloadBatch(_ task: TaskFile) {
+        importing = true
+        Task { @MainActor in
+            defer { importing = false }
+            do {
+                let restored = try await TaskFile.restore(task)
+                files = restored.0
+                layout = restored.1
+                selected = files.first?.id
+                query = ""
+                removed = nil
+                navigate(.queue)
+            } catch is CancellationError {} catch { message = error.localizedDescription }
+        }
+    }
+
+    private func openToolbox(_ mode: OutputPlan.Mode) throws {
         let batch = try PrintBatch(files)
         let hidden = batch.entries.filter { !query.isEmpty && !$0.file.name.localizedCaseInsensitiveContains(query) }
         toolbox = ToolboxInput(document: try layout.render(batch.compose()), layout: layout,
-                               fileCount: batch.entries.count, hiddenCount: hidden.count)
+                               fileCount: batch.entries.count, hiddenCount: hidden.count, initial: mode)
     }
 
     @discardableResult private func submit(_ pdf: PDFDocument, mode: String = "") throws -> Bool {
-        let job = try printOperation(for: pdf)
+        let exact = [StudioTool.photo, .size, .calibration].contains { $0.rawValue == mode }
+        let job = try printOperation(for: pdf, actualSize: exact)
+        if !printer.isEmpty {
+            guard let device = NSPrinter(name:printer) else { throw PrintIssue("打印机不可用，请重新选择。") }
+            job.printInfo.printer = device
+        }
         guard job.run() else { return false }
         if saveHistory {
             let names = files.filter { $0.included }.map(\.name)
             let name = names.count == 1 ? names[0] : "\(names.first ?? "NightPrint") 等 \(names.count) 个文件"
-            history.add(mode.isEmpty ? name : "\(mode) · \(name)", pages: pdf.pageCount)
+            let task = remember && mode.isEmpty ? TaskFile.capture(files.filter(\.included), layout:layout) : nil
+            let title = mode == StudioTool.calibration.rawValue ? mode : (mode.isEmpty ? name : "\(mode) · \(name)")
+            history.add(title, pages:pdf.pageCount, printer:job.printInfo.printer.name, task:task)
         }
         return true
     }
@@ -333,6 +392,15 @@ struct Workspace: View {
                 Button { chooseFiles(folder: true) } label: { Label("添加文件夹", systemImage: "folder.badge.plus") }
             }.padding()
             Divider()
+            HStack(spacing:15) {
+                Button("排序分组") { files.sort { $0.url.pathExtension == $1.url.pathExtension ? $0.name.localizedStandardCompare($1.name) == .orderedAscending : $0.url.pathExtension < $1.url.pathExtension } }.help("按格式、文件名排序")
+                Button("整批预览") { launch(.preview) }
+                Button("打印检查") { launch(.check) }
+                Button("证件打印") { launch(.card) }
+                Spacer()
+                Button("打印模板") { navigate(.templates) }
+            }.buttonStyle(.borderless).padding(.horizontal).padding(.vertical,9)
+            Divider()
             if let removed {
                 HStack {
                     Text("已移出 \(removed.file.name)").lineLimit(1).truncationMode(.middle)
@@ -391,6 +459,9 @@ struct Workspace: View {
     private var footer: some View {
         let plan = Result { try PrintBatch(files) }
         return HStack(spacing: 14) {
+            Button { printerSheet = true } label: {
+                Label(printer.isEmpty ? "系统打印机" : printer,systemImage:"printer").lineLimit(1).truncationMode(.middle)
+            }.frame(maxWidth:155)
             switch plan {
             case .success(let batch):
                 let hidden = batch.entries.filter { !query.isEmpty && !$0.file.name.localizedCaseInsensitiveContains(query) }.count
@@ -419,25 +490,17 @@ struct Workspace: View {
                 Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 28, height: 28)
                 Text("NightPrint").font(.headline)
                 Divider().frame(height: 20)
-                Text("批量打印").font(.headline).foregroundStyle(Color.accentColor)
-                    .overlay(alignment: .bottom) { Capsule().fill(Color.accentColor).frame(height: 3).offset(y: 7) }
-                Button("打印工具箱") { perform { try openToolbox() } }
-                    .disabled(!files.contains { $0.included })
-                Button("证件打印") { showCard = true }
-                Button("打印模板") { showTemplates = true }
-                Button("打印历史") { showHistory = true }
-                Menu("文件夹监视") {
-                    Button("选择监视文件夹…") { watcher.choose() }
-                    if let folder = watcher.folder {
-                        Text(folder.path)
-                        Button("停止监视") { watcher.stop() }
-                    }
-                }.fixedSize()
-                if let folder = watcher.folder {
-                    Label(folder.lastPathComponent, systemImage: "eye").lineLimit(1).truncationMode(.middle).help(folder.path)
+                ForEach(Destination.allCases,id:\.self) { tab in
+                    Button(tab.rawValue) { navigate(tab) }
+                        .fontWeight(section == tab ? .bold : .regular)
+                        .foregroundStyle(section == tab ? Color.accentColor : Color.primary)
+                        .overlay(alignment:.bottom) {
+                            if section == tab { Capsule().fill(Color.accentColor).frame(height:3).offset(y:7) }
+                        }.testPoint(tab.rawValue)
                 }
                 Spacer()
-                TextField("搜索队列中的文件", text: $query).textFieldStyle(.roundedBorder)
+                TextField(section == .queue ? "搜索队列中的文件" : "搜索工具或记录", text: section == .queue ? $query : $librarySearch)
+                    .disabled(section != .queue && section != .tools && section != .history).textFieldStyle(.roundedBorder)
                     .focused($searchFocus).frame(minWidth: 110, maxWidth: 210)
                     .help("⌘F 搜索。隐藏的勾选文件仍计入整批。")
                 Button { darkMode = !(darkMode ?? (systemScheme == .dark)) } label: {
@@ -452,18 +515,20 @@ struct Workspace: View {
                 Button { showSettings = true } label: { Image(systemName: "gearshape") }
                     .keyboardShortcut(",").help("NightPrint 设置")
             }.buttonStyle(.plain).padding(.horizontal).padding(.vertical, 14)
-            Dashboard(files: files, layout: layout)
-            Divider()
-            if !watcher.pending.isEmpty {
-                WatchSelection(watcher: watcher)
-                Divider()
+            switch section {
+            case .tools:
+                ToolGallery(query:librarySearch,count:files.filter(\.included).count,add:{ chooseFiles() },back:{ navigate(.queue) },open:launch)
+            case .templates:
+                Templates(back:{ navigate(.queue) }, layout:layout,copies:files.first(where:{ $0.included })?.copies ?? 1) { preset in
+                    layout = preset.mode
+                    for i in files.indices where files[i].included { files[i].copies = preset.copies }
+                    navigate(.queue)
+                }
+            case .history: HistoryView(history:history,query:librarySearch,restore:reloadBatch)
+            case .watch: WatchPage(watcher:watcher)
+            case .queue:
+                batchWorkspace
             }
-            HSplitView {
-                queue.background(Color(nsColor: .controlBackgroundColor)).clipShape(RoundedRectangle(cornerRadius: 10))
-                detail.background(Color(nsColor: .controlBackgroundColor)).clipShape(RoundedRectangle(cornerRadius: 10))
-            }.padding(.horizontal, 12).padding(.bottom, 8)
-            Divider()
-            footer
         }
         .background(WindowLink())
         .background(Button("搜索") { searchFocus = true }.keyboardShortcut("f").hidden())
@@ -500,6 +565,7 @@ struct Workspace: View {
         .task(id: watcher.delivery.map(\.id)) {
             guard !watcher.delivery.isEmpty else { return }
             query = ""
+            navigate(.queue)
             for file in watcher.delivery {
                 if let existing = files.firstIndex(where: { $0.url == file.url }) {
                     files[existing] = file
@@ -535,13 +601,15 @@ struct Workspace: View {
                 }
             }
         }
-        .sheet(isPresented: $showTemplates) {
-            Templates(layout: layout, copies: files.first(where: { $0.included })?.copies ?? 1) { preset in
-                layout = preset.mode
-                for i in files.indices where files[i].included { files[i].copies = preset.copies }
-            }
+        .sheet(isPresented:$printerSheet) {
+            PrinterChooser(selected:$printer)
         }
-        .sheet(isPresented: $showHistory) { HistoryView(history: history) }
+        .sheet(isPresented:$inspect) {
+            InspectQueue(files:files,query:query) { id in selected = id; query = ""; navigate(.queue) }
+        }
+        .sheet(item:$studio) { item in
+            StudioView(input:item,save:save) { pdf in _ = try submit(pdf,mode:item.tool.rawValue) }
+        }
         .sheet(isPresented: $showOCR) {
             if let file = selectedFile { OCRView(document: file.source, sources: files.map(\.url)) }
         }
@@ -558,12 +626,29 @@ struct Workspace: View {
                         Spacer()
                         actions { document }
                     }.padding()
-                    DocumentPreview(document: document)
+                    BatchReview(document:document)
                 }.frame(minWidth: 760, minHeight: 520)
                 .modifier(ProblemAlert(message: $message))
             }
         }
         .modifier(ProblemAlert(message: Binding(get: { preview == nil ? message : nil }, set: { message = $0 })))
+    }
+
+    private var batchWorkspace: some View {
+        VStack(spacing:0) {
+            Dashboard(files: files, layout: layout)
+            Divider()
+            if !watcher.pending.isEmpty {
+                WatchSelection(watcher: watcher)
+                Divider()
+            }
+            HSplitView {
+                queue.background(Color(nsColor: .controlBackgroundColor)).clipShape(RoundedRectangle(cornerRadius: 10))
+                detail.background(Color(nsColor: .controlBackgroundColor)).clipShape(RoundedRectangle(cornerRadius: 10))
+            }.padding(.horizontal, 12).padding(.bottom, 8)
+            Divider()
+            footer
+        }
     }
 }
 

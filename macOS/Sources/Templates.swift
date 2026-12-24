@@ -9,7 +9,7 @@ struct PrintPreset: Identifiable, Codable {
 }
 
 struct Templates: View {
-    @Environment(\.dismiss) private var dismiss
+    let back: () -> Void
     @State private var presets = [PrintPreset]()
     @State private var failure: String?
     @State private var loaded = false
@@ -29,9 +29,9 @@ struct Templates: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             HStack {
-                Text("打印模板").font(.headline)
+                Text("打印模板").font(.title.bold())
                 Spacer()
-                Button("完成") { dismiss() }.keyboardShortcut(.cancelAction)
+                Button("返回队列") { back() }.keyboardShortcut(.cancelAction)
             }
             Text("模板保存在本机。应用时会更改整批排版和当前勾选文件的份数，选页范围保持不变。")
                 .foregroundStyle(.secondary)
@@ -55,14 +55,14 @@ struct Templates: View {
                         Text(item.name).lineLimit(1)
                         Spacer()
                         Text("\(item.layout) · \(item.copies) 份").foregroundStyle(.secondary)
-                        Button("应用") { apply(item); dismiss() }
+                        Button("应用") { apply(item); back() }
                         Button("删除", role: .destructive) {
                             save(presets.filter { $0.id != item.id })
                         }
                     }
                 }
             }
-        }.padding().frame(width: 630, height: 400)
+        }.padding(22)
         .onAppear {
             do {
                 if let data = try LocalData.load(LocalData.templates) {

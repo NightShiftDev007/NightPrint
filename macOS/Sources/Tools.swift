@@ -194,6 +194,8 @@ struct HistoryItem: Identifiable, Codable {
     let time: Date
     let name: String
     let pages: Int
+    let printer: String?
+    let task: TaskFile?
 }
 
 final class History: ObservableObject {
@@ -222,44 +224,10 @@ final class History: ObservableObject {
             failure = nil
         } catch { failure = error.localizedDescription }
     }
-    func add(_ name: String, pages: Int) {
-        write([HistoryItem(id: UUID(), time: Date(), name: name, pages: pages)] + Array(records.prefix(199)))
+    func add(_ name: String, pages: Int, printer: String? = nil, task: TaskFile? = nil) {
+        write([HistoryItem(id: UUID(), time: Date(), name: name, pages: pages, printer: printer, task: task)] + Array(records.prefix(199)))
     }
     func clear() {
         write([])
-    }
-}
-
-struct HistoryView: View {
-    @ObservedObject var history: History
-    @Environment(\.dismiss) private var dismiss
-    @State private var confirm = false
-    var body: some View {
-        VStack(spacing: 12) {
-            HStack {
-                Text("打印历史").font(.headline)
-                Spacer()
-                Button("清空记录") { confirm = true }.disabled(history.records.isEmpty)
-                Button("完成") { dismiss() }.keyboardShortcut(.cancelAction)
-            }
-            if let error = history.failure { Text(error).foregroundStyle(.orange) }
-            if history.records.isEmpty {
-                Text("暂无提交记录").frame(maxWidth: .infinity, maxHeight: .infinity)
-            } else {
-                List(history.records) { item in
-                    HStack {
-                        Text(item.time, format: .dateTime.month().day().hour().minute()).foregroundStyle(.secondary)
-                        Text(item.name).lineLimit(1).truncationMode(.middle)
-                        Spacer()
-                        Text("\(item.pages) 页").monospacedDigit()
-                    }
-                }
-            }
-            Text("仅在本机记录最近 200 次系统打印操作。页数按输出文档统计，不代表设备实际出纸。")
-                .font(.caption).foregroundStyle(.secondary)
-        }.padding().frame(width: 620, height: 430)
-        .confirmationDialog("清空本机打印记录？", isPresented: $confirm, titleVisibility: .visible) {
-            Button("清空", role: .destructive) { history.clear() }
-        }
     }
 }

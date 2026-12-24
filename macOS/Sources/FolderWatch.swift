@@ -22,6 +22,10 @@ final class FolderWatch: ObservableObject {
     private var tickets = [URL: UUID]()
     private var countdown: Timer?
     private var interrupted = false
+    var watchDescription: String {
+        guard folder != nil else { return "可监视 PDF、图片、文本和表格" }
+        return (printer.isEmpty ? "系统打印面板" : printer) + (automatic && !printer.isEmpty ? " · 自动打印" : " · 手动确认")
+    }
     private var automatic = false
     private var waitingForFiles = false
     private var panel: NSPanel?

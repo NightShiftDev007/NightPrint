@@ -73,7 +73,7 @@ struct PagePicker: View {
     }
 }
 
-private struct PageTile: View {
+struct PageTile: View {
     let source: PDFDocument
     let index: Int
     let position: Int?

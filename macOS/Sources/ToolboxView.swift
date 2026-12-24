@@ -7,6 +7,7 @@ struct ToolboxInput: Identifiable {
     let layout: LayoutMode
     let fileCount: Int
     let hiddenCount: Int
+    var initial: OutputPlan.Mode = .proof
 }
 
 struct ToolboxView: View {
@@ -15,7 +16,13 @@ struct ToolboxView: View {
     let submit: (PDFDocument, String) throws -> Bool
 
     @Environment(\.dismiss) private var dismiss
-    @State private var plan = OutputPlan()
+    @State private var plan: OutputPlan
+    init(input: ToolboxInput, save: @escaping (PDFDocument) throws -> Void, submit: @escaping (PDFDocument, String) throws -> Bool) {
+        self.input = input
+        self.save = save
+        self.submit = submit
+        _plan = State(initialValue: OutputPlan(mode: input.initial))
+    }
     @State private var rendered: OutputPlan?
     @State private var output: PDFDocument?
     @State private var errorText: String?

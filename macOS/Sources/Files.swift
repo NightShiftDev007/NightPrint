@@ -80,10 +80,13 @@ struct TaskFile: Codable {
         panel.nameFieldStringValue = "NightPrint.queue.json"
         panel.message = "只保存本机文件路径、份数、选页和排版，请保留原件。"
         guard panel.runModal() == .OK, let url = panel.url else { return }
-        let task = TaskFile(version: 1, layout: layout.rawValue, items: files.map {
+        try JSONEncoder().encode(capture(files, layout: layout)).write(to: url, options: .atomic)
+    }
+
+    static func capture(_ files: [QueueFile], layout: LayoutMode) -> TaskFile {
+        TaskFile(version: 1, layout: layout.rawValue, items: files.map {
             Item(path: $0.url.path, range: $0.range, copies: $0.copies, included: $0.included, rotation: $0.rotation, sheets: $0.workbook?.chosen)
         })
-        try JSONEncoder().encode(task).write(to: url, options: .atomic)
     }
 
     static func choose() -> URL? {
@@ -95,6 +98,10 @@ struct TaskFile: Codable {
 
     static func open(_ url: URL) async throws -> ([QueueFile], LayoutMode) {
         let task = try JSONDecoder().decode(TaskFile.self, from: Data(contentsOf: url))
+        return try await restore(task)
+    }
+
+    static func restore(_ task: TaskFile) async throws -> ([QueueFile], LayoutMode) {
         guard task.version == 1, let mode = LayoutMode(rawValue: task.layout), !task.items.isEmpty else {
             throw PrintIssue("不支持的队列格式。")
         }
