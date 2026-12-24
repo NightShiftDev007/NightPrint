@@ -13,7 +13,7 @@ struct Check {
         throw PrintIssue("Expected rejection: \(text)")
     }
 
-    static func main() throws {
+    @MainActor static func main() throws {
         _ = NSApplication.shared
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: false)
@@ -111,6 +111,7 @@ struct Check {
         try check(exportedText.lowercased().contains("nightprint"), "searchable OCR layer, read back: \(exportedText.prefix(100))")
         try checkToolbox(merged, first: first, photo: photo, dir: dir)
         try checkWorkbooks(dir)
+        try exerciseUI(dir, image: pixels)
     }
 
     static func checkToolbox(_ merged: PDFDocument, first: QueueFile, photo: QueueFile, dir: URL) throws {

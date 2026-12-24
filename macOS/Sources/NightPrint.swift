@@ -2,6 +2,7 @@ import SwiftUI
 import PDFKit
 import UniformTypeIdentifiers
 
+#if !NIGHTPRINT_QA
 @main
 struct NightPrintApp: App {
     @StateObject private var watcher = FolderWatch()
@@ -16,6 +17,7 @@ struct NightPrintApp: App {
         }.menuBarExtraStyle(.window)
     }
 }
+#endif
 
 struct DocumentPreview: NSViewRepresentable {
     let document: PDFDocument
@@ -51,6 +53,9 @@ struct Workspace: View {
     @State private var dropping = false
     @State private var importing = false
     @State private var showTemplates = false
+    @State private var showSettings = !UserDefaults.standard.bool(forKey: "setupDone")
+    @State private var showCard = false
+    @State private var sheets: QueueFile?
     @State private var toolbox: ToolboxInput?
     @State private var picking: QueueFile?
     @State private var waiting = [URL]()
@@ -59,6 +64,7 @@ struct Workspace: View {
     private var canImport: Bool {
         !importing && !waiting.isEmpty && preview == nil && toolbox == nil && picking == nil
             && !showHistory && !showTemplates && !showOCR && !confirmClear && message == nil
+            && !showSettings && !showCard && sheets == nil
     }
 
     private var selectedFile: QueueFile? {
@@ -145,6 +151,7 @@ struct Workspace: View {
 
     private func save(_ document: PDFDocument) throws {
         let panel = NSSavePanel()
+        panel.directoryURL = LocalData.outputs
         panel.allowedContentTypes = [.pdf]
         panel.nameFieldStringValue = "NightPrint.pdf"
         panel.prompt = "导出"
@@ -201,8 +208,7 @@ struct Workspace: View {
         return VStack(alignment: .leading, spacing: 9) {
             HStack(spacing: 9) {
                 Toggle("打印 \(item.name)", isOn: file.included).labelsHidden()
-                Image(systemName: item.url.pathExtension.lowercased() == "pdf" ? "doc.richtext" : "photo")
-                    .foregroundStyle(Color.accentColor)
+                FileBadge(file: item)
                 Text(item.name).fontWeight(.medium).lineLimit(1).truncationMode(.middle).help(item.url.path)
                 Spacer()
                 Button { picking = item } label: {
@@ -230,6 +236,10 @@ struct Workspace: View {
                 }.fixedSize().help("选页和旋转 · 在整批预览中核对")
             }
             HStack(spacing: 10) {
+                if let book = item.workbook {
+                    Button("工作表 \(book.chosen.count)/\(book.names.count)") { sheets = item }
+                        .help(book.chosen.joined(separator: "、")).fixedSize()
+                }
                 TextField("全部页，例如 1,3-5", text: file.range)
                     .textFieldStyle(.roundedBorder).frame(maxWidth: 190)
                     .help("留空打印全部页，按输入顺序打印，重复页码仅取一次")
@@ -371,9 +381,13 @@ struct Workspace: View {
     var body: some View {
         VStack(spacing: 0) {
             HStack(spacing: 14) {
-                Label("批量打印", systemImage: "printer.fill").font(.headline).foregroundStyle(Color.accentColor)
+                Label("NightPrint", systemImage: "printer.fill").font(.headline)
+                Divider().frame(height: 20)
+                Text("批量打印").font(.headline).foregroundStyle(Color.accentColor)
+                    .overlay(alignment: .bottom) { Capsule().fill(Color.accentColor).frame(height: 3).offset(y: 7) }
                 Button("打印工具箱") { perform { try openToolbox() } }
                     .disabled(!files.contains { $0.included })
+                Button("证件打印") { showCard = true }
                 Button("打印模板") { showTemplates = true }
                 Button("打印历史") { showHistory = true }
                 Menu("文件夹监视") {
@@ -384,28 +398,29 @@ struct Workspace: View {
                     }
                 }.fixedSize()
                 if let folder = watcher.folder {
-                    Label(folder.lastPathComponent, systemImage: "eye").help(folder.path)
+                    Label(folder.lastPathComponent, systemImage: "eye").lineLimit(1).truncationMode(.middle).help(folder.path)
                 }
                 Spacer()
                 if importing {
                     ProgressView().controlSize(.small)
                     Text("正在读取文件…")
                 }
-                Button("收起到菜单栏") { NSApp.hide(nil) }
-                Menu {
-                    Toggle("保存打印历史", isOn: $saveHistory)
-                    Button("关于 NightPrint") { NSApp.orderFrontStandardAboutPanel(nil) }
-                } label: { Image(systemName: "gearshape") }.fixedSize()
-            }.buttonStyle(.borderless).padding(.horizontal).padding(.vertical, 10)
+                Button { MainWindowHook.shared.window?.orderOut(nil) } label: { Image(systemName: "menubar.arrow.up.rectangle") }
+                    .help("收起到菜单栏")
+                Button { showSettings = true } label: { Image(systemName: "gearshape") }
+                    .keyboardShortcut(",").help("NightPrint 设置")
+            }.buttonStyle(.plain).padding(.horizontal).padding(.vertical, 14)
+            Dashboard(files: files, layout: layout)
             Divider()
             if !watcher.pending.isEmpty {
-                WatchSelection(watcher: watcher) { urls in query = ""; add(urls) }
+                WatchSelection(watcher: watcher)
                 Divider()
             }
             HSplitView { queue; detail }
             Divider()
             footer
         }
+        .background(WindowLink())
         .disabled(importing)
         .overlay(RoundedRectangle(cornerRadius: 10).stroke(dropping ? Color.accentColor : .clear, lineWidth: 4).allowsHitTesting(false))
         .dropDestination(for: URL.self) { urls, _ in
@@ -414,9 +429,33 @@ struct Workspace: View {
             return true
         } isTargeted: { dropping = $0 }
         .onOpenURL { url in add([url]) }
-        .task(id: watcher.delivery) {
+        .onAppear {
+            watcher.history = history
+            watcher.showMain = {
+                NSApp.activate(ignoringOtherApps: true)
+                MainWindowHook.shared.window?.makeKeyAndOrderFront(nil)
+            }
+            watcher.send = { document, name, automatic in
+                let job = try printOperation(for: document)
+                if !name.isEmpty {
+                    guard NSPrinter.printerNames.contains(name), let device = NSPrinter(name: name) else {
+                        throw PrintIssue("所选打印机已不可用，请重新选择。")
+                    }
+                    job.printInfo.printer = device
+                } else if automatic { throw PrintIssue("请先选择打印机。") }
+                job.showsPrintPanel = !automatic
+                return job.run()
+            }
+        }
+        .task(id: watcher.delivery.map(\.id)) {
             guard !watcher.delivery.isEmpty else { return }
-            add(watcher.delivery)
+            query = ""
+            for file in watcher.delivery {
+                if let existing = files.firstIndex(where: { $0.url == file.url }) {
+                    files[existing] = file
+                } else { files.append(file) }
+                selected = file.id
+            }
             watcher.delivery.removeAll()
         }
         .task(id: canImport) {
@@ -426,6 +465,15 @@ struct Workspace: View {
             drainImports()
         }
         .onChange(of: watcher.failure) { failure in if let failure { message = failure } }
+        .sheet(isPresented: $showSettings) {
+            PreferencesView(history: history, first: !UserDefaults.standard.bool(forKey: "setupDone"))
+        }
+        .sheet(isPresented: $showCard) { CardStudio(history: history, sources: files.map(\.url)) }
+        .sheet(item: $sheets) { item in
+            SheetPicker(file: item) { updated in
+                if let i = files.firstIndex(where: { $0.id == updated.id }) { files[i] = updated; selected = updated.id }
+            }
+        }
         .sheet(item: $toolbox) { input in
             ToolboxView(input: input, save: save, submit: submit)
         }

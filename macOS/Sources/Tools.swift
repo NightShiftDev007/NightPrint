@@ -145,6 +145,7 @@ struct OCRView: View {
                 Text("\(processed) / \(document.pageCount) 页").monospacedDigit()
                 Button("导出识别 PDF") {
                     let panel = NSSavePanel()
+                    panel.directoryURL = LocalData.outputs
                     panel.allowedContentTypes = [.pdf]
                     panel.nameFieldStringValue = "NightPrint-OCR.pdf"
                     if panel.runModal() == .OK, let url = panel.url {
@@ -196,21 +197,36 @@ struct HistoryItem: Identifiable, Codable {
 }
 
 final class History: ObservableObject {
-    private let key = "NightPrint.printHistory"
     @Published private(set) var records: [HistoryItem] = []
-    init() {
-        if let data = UserDefaults.standard.data(forKey: key) {
-            records = (try? JSONDecoder().decode([HistoryItem].self, from: data)) ?? []
+    @Published var failure: String?
+    private var readable = false
+    init() { reload() }
+    func reload() {
+        do {
+            records = []
+            if let data = try LocalData.load(LocalData.history) {
+                records = try JSONDecoder().decode([HistoryItem].self, from: data)
+            }
+            readable = true
+            failure = nil
+        } catch {
+            readable = false
+            failure = "无法读取打印历史，未覆盖原记录。\(error.localizedDescription)"
         }
     }
+    private func write(_ values: [HistoryItem]) {
+        guard readable else { return }
+        do {
+            try LocalData.store(JSONEncoder().encode(values), key: LocalData.history)
+            records = values
+            failure = nil
+        } catch { failure = error.localizedDescription }
+    }
     func add(_ name: String, pages: Int) {
-        records.insert(HistoryItem(id: UUID(), time: Date(), name: name, pages: pages), at: 0)
-        records = Array(records.prefix(200))
-        UserDefaults.standard.set(try? JSONEncoder().encode(records), forKey: key)
+        write([HistoryItem(id: UUID(), time: Date(), name: name, pages: pages)] + Array(records.prefix(199)))
     }
     func clear() {
-        records = []
-        UserDefaults.standard.removeObject(forKey: key)
+        write([])
     }
 }
 
@@ -226,6 +242,7 @@ struct HistoryView: View {
                 Button("清空记录") { confirm = true }.disabled(history.records.isEmpty)
                 Button("完成") { dismiss() }.keyboardShortcut(.cancelAction)
             }
+            if let error = history.failure { Text(error).foregroundStyle(.orange) }
             if history.records.isEmpty {
                 Text("暂无提交记录").frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {

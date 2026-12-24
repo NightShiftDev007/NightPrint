@@ -25,8 +25,7 @@ enum Office {
         unzip.standardOutput = pipe
         unzip.standardError = FileHandle.nullDevice
         try unzip.run()
-        let data = try pipe.fileHandleForReading.read(upToCount: 1) ?? Data()
-        var xml = data
+        var xml = Data()
         while let chunk = try pipe.fileHandleForReading.read(upToCount: 65536), !chunk.isEmpty {
             xml.append(chunk)
             if xml.count > 8_388_608 {

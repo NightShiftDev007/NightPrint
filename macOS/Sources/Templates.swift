@@ -10,14 +10,19 @@ struct PrintPreset: Identifiable, Codable {
 
 struct Templates: View {
     @Environment(\.dismiss) private var dismiss
-    @AppStorage("printPresets") private var data = Data()
+    @State private var presets = [PrintPreset]()
+    @State private var failure: String?
+    @State private var loaded = false
     @State private var name = ""
     @State var layout: LayoutMode
     @State var copies: Int
     let apply: (PrintPreset) -> Void
 
-    private var presets: [PrintPreset] {
-        (try? JSONDecoder().decode([PrintPreset].self, from: data)) ?? []
+    private func save(_ values: [PrintPreset]) {
+        do {
+            try LocalData.store(JSONEncoder().encode(values), key: LocalData.templates)
+            presets = values
+        } catch { failure = error.localizedDescription }
     }
     private var title: String { name.trimmingCharacters(in: .whitespacesAndNewlines) }
 
@@ -38,9 +43,9 @@ struct Templates: View {
                 Stepper("\(copies) 份", value: $copies, in: 1...99).fixedSize()
                 Button("保存模板") {
                     let item = PrintPreset(id: UUID(), name: title, layout: layout.rawValue, copies: copies)
-                    data = (try? JSONEncoder().encode([item] + presets)) ?? data
+                    save([item] + presets)
                     name = ""
-                }.disabled(title.isEmpty || presets.contains { $0.name == title })
+                }.disabled(!loaded || title.isEmpty || presets.contains { $0.name == title })
             }
             if presets.isEmpty {
                 Text("暂无模板").frame(maxWidth: .infinity, maxHeight: .infinity).foregroundStyle(.secondary)
@@ -52,11 +57,20 @@ struct Templates: View {
                         Text("\(item.layout) · \(item.copies) 份").foregroundStyle(.secondary)
                         Button("应用") { apply(item); dismiss() }
                         Button("删除", role: .destructive) {
-                            data = (try? JSONEncoder().encode(presets.filter { $0.id != item.id })) ?? data
+                            save(presets.filter { $0.id != item.id })
                         }
                     }
                 }
             }
         }.padding().frame(width: 630, height: 400)
+        .onAppear {
+            do {
+                if let data = try LocalData.load(LocalData.templates) {
+                    presets = try JSONDecoder().decode([PrintPreset].self, from: data)
+                }
+                loaded = true
+            } catch { failure = error.localizedDescription }
+        }
+        .modifier(ProblemAlert(message: $failure))
     }
 }

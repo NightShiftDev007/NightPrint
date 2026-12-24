@@ -142,9 +142,14 @@ func exportPDF(_ document: PDFDocument, to target: URL, sources: [URL]) throws {
     try data.write(to: target, options: .atomic)
 }
 
-func printOperation(for document: PDFDocument) throws -> NSPrintOperation {
-    guard let info = NSPrintInfo.shared.copy() as? NSPrintInfo,
-          let job = document.printOperation(for: info, scalingMode: .pageScaleToFit, autoRotate: true) else {
+func printOperation(for document: PDFDocument, actualSize: Bool = false) throws -> NSPrintOperation {
+    guard let info = NSPrintInfo.shared.copy() as? NSPrintInfo else { throw PrintIssue("无法获取打印设置。") }
+    if actualSize {
+        info.orientation = .portrait
+        info.paperSize = CardPrint.paper.size
+        info.scalingFactor = 1
+    }
+    guard let job = document.printOperation(for: info, scalingMode: actualSize ? .pageScaleNone : .pageScaleToFit, autoRotate: !actualSize) else {
         throw PrintIssue("无法启动系统打印，请检查打印机设置。")
     }
     job.jobTitle = "NightPrint"

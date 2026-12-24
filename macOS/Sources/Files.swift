@@ -75,6 +75,7 @@ struct TaskFile: Codable {
 
     static func save(_ files: [QueueFile], layout: LayoutMode) throws {
         let panel = NSSavePanel()
+        panel.directoryURL = LocalData.root.appendingPathComponent("data")
         panel.allowedContentTypes = [.json]
         panel.nameFieldStringValue = "NightPrint.queue.json"
         panel.message = "只保存本机文件路径、份数、选页和排版，请保留原件。"
