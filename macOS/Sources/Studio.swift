@@ -7,6 +7,7 @@ enum StudioTool: String, CaseIterable, Identifiable {
     case proof = "试打", resume = "续打与补打", duplex = "手动双面", preview = "整批预览"
     case card = "证件打印", photo = "照片排版", stamp = "水印与页码", cover = "封面与目录"
     case export = "PDF 合并导出", separate = "分别导出", ocr = "离线 OCR", check = "打印检查"
+    case invoice = "发票打印"
     case printer = "打印机管理", calibration = "打印校准", usage = "打印用量", settings = "配置向导"
     var id: String { rawValue }
     var details: (String, String) {
@@ -27,6 +28,7 @@ enum StudioTool: String, CaseIterable, Identifiable {
         case .separate: return ("folder", "逐份排版、保留文件名")
         case .ocr: return ("text.viewfinder", "识别当前文件并导出文字层")
         case .check: return ("checkmark.shield", "核对文件、页数和来源状态")
+        case .invoice: return ("doc.text.magnifyingglass","识别、核对、查重和导出清单")
         case .printer: return ("printer", "选择设备和查看默认设备")
         case .calibration: return ("scope", "A4 标尺与进纸方向测试")
         case .usage: return ("chart.bar", "按日期与设备汇总记录")

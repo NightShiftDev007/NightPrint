@@ -158,5 +158,7 @@ extension Check {
             try click("print", window: sheets)
             try check(sends == [1, 2] && watcher.pending.isEmpty, "UI confirms one merged batch to mock device")
         }
+        watcher.stop()
+        try exerciseStudio(win,dir:dir,history:history)
     }
 }

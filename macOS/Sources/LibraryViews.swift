@@ -19,11 +19,11 @@ struct HistoryView: View {
             (query.isEmpty || (item.name + (item.printer ?? "")).localizedCaseInsensitiveContains(query))
         }
     }
-    static func csv(_ entries:[HistoryItem]) -> String {
-        func cell(_ value:String) -> String {
+    static func cell(_ value:String) -> String {
             let unsafe = value.trimmingCharacters(in:.whitespacesAndNewlines).first.map { "=+-@".contains($0) } ?? false
             return "\"" + (unsafe ? "'" : "") + value.replacingOccurrences(of:"\"",with:"\"\"") + "\""
         }
+    static func csv(_ entries:[HistoryItem]) -> String {
         return "\u{feff}时间,文件名,打印机,输出页数\r\n" + entries.map {
             [cell($0.time.ISO8601Format()),cell($0.name),cell($0.printer ?? ""),String($0.pages)].joined(separator:",")
         }.joined(separator:"\r\n")

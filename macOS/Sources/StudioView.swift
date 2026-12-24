@@ -25,8 +25,8 @@ struct ToolGallery: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
                     section("打印与排版", .blue, 0..<8)
-                    section("办公工具", .purple, 8..<16)
-                    section("设备与管理", .green, 16..<20)
+                    section("办公工具", .purple, 8..<17)
+                    section("设备与管理", .green, 17..<21)
                     if !StudioTool.allCases.contains(where: matches) { Text("没有找到匹配的工具") }
                 }
             }

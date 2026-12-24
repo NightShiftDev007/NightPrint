@@ -29,7 +29,7 @@ enum LocalData {
 
     static func switchRoot(to url: URL) throws {
         try prepare(url)
-        for key in [history, templates] {
+        for key in [history, templates, "data/rules.json"] {
             let old = root.appendingPathComponent(key)
             let new = url.appendingPathComponent(key)
             if FileManager.default.fileExists(atPath: old.path), !FileManager.default.fileExists(atPath: new.path) {
@@ -43,6 +43,7 @@ enum LocalData {
         try prepare(root)
         let url = root.appendingPathComponent(key)
         if FileManager.default.fileExists(atPath: url.path) { return try Data(contentsOf: url) }
+        guard key == history || key == templates else { return nil }
         let legacy = key == history ? "NightPrint.printHistory" : "printPresets"
         guard let data = UserDefaults.standard.data(forKey: legacy) else { return nil }
         try data.write(to: url, options: .atomic)

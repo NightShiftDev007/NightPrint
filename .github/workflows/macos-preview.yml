@@ -46,6 +46,15 @@ jobs:
             exit 1
           }
           grep '^PASS ' "$RUNNER_TEMP/build.log" >> "$GITHUB_STEP_SUMMARY"
+      - name: Capture test diagnostics
+        if: failure()
+        run: |
+          grep -E 'error:|Fatal error|^Error|exception|failed|^PASS |^INSTALL' "$RUNNER_TEMP/build.log" | tail -60 > "$RUNNER_TEMP/checks.txt" || true
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: NightPrint-checks
+          path: ${{ runner.temp }}/checks.txt
       - name: Launch the packaged app without submitting print jobs
         run: |
           set -eu
@@ -63,3 +72,7 @@ jobs:
           name: NightPrint-macOS-Universal-Preview
           path: artifacts/macOS/
           if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: NightPrint-macOS-Screens
+          path: artifacts/screens/

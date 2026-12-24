@@ -42,6 +42,9 @@ struct Workspace: View {
     let history: History
     @State private var section = Destination.queue
     @State private var librarySearch = ""
+    @StateObject private var journal = EditJournal()
+    @State private var rulesEditor = false
+    @State private var invoices: PDFDocument?
     @State private var inspect = false
     @State private var printerSheet = false
     @State private var studio: StudioInput?
@@ -71,7 +74,7 @@ struct Workspace: View {
 
     private var canImport: Bool {
         !importing && !waiting.isEmpty && preview == nil && toolbox == nil && picking == nil
-            && studio == nil && !inspect && !printerSheet && !showOCR && !confirmClear && message == nil
+            && invoices == nil && studio == nil && !rulesEditor && !inspect && !printerSheet && !showOCR && !confirmClear && message == nil
             && !showSettings && !showCard && sheets == nil
     }
 
@@ -99,6 +102,8 @@ struct Workspace: View {
     @MainActor private func enqueue(_ urls: [URL]) async {
         var errors = [String]()
         var skipOffice = false
+        var rules = [MatchRule]()
+        do { rules = try MatchRule.read() } catch { errors.append("自动规则读取失败，按原参数添加。") }
         for url in expandFolders(urls) {
             let resolved = url.standardizedFileURL.resolvingSymlinksInPath()
             if let existing = files.first(where: { $0.url == resolved }) {
@@ -113,7 +118,8 @@ struct Workspace: View {
                 }
             }
             do {
-                let item = try await QueueFile.read(resolved)
+                var item = try await QueueFile.read(resolved)
+                MatchRule.apply(rules,to:&item)
                 files.append(item)
                 selected = item.id
                 await Task.yield()
@@ -191,6 +197,15 @@ struct Workspace: View {
         NSWorkspace.shared.open(folder)
     }
 
+    private func applyEdit(_ state:EditState?) {
+        guard let state else { return }
+        files = state.files
+        layout = state.layout
+        if !files.contains(where:{ $0.id == selected }) { selected = files.first?.id }
+        query = ""
+        removed = nil
+    }
+
     private func navigate(_ tab: Destination) {
         librarySearch = ""
         section = tab
@@ -202,6 +217,7 @@ struct Workspace: View {
             case .proof: try openToolbox(.proof)
             case .resume: try openToolbox(.resume)
             case .duplex: try openToolbox(.duplex)
+            case .invoice: invoices = try PrintBatch(files).compose()
             case .printer: printerSheet = true
             case .usage: navigate(.history)
             case .settings: showSettings = true
@@ -252,6 +268,7 @@ struct Workspace: View {
             job.printInfo.printer = device
         }
         guard job.run() else { return false }
+        journal.reset(EditState(files:files,layout:layout))
         if saveHistory {
             let names = files.filter { $0.included }.map(\.name)
             let name = names.count == 1 ? names[0] : "\(names.first ?? "NightPrint") 等 \(names.count) 个文件"
@@ -393,12 +410,14 @@ struct Workspace: View {
             }.padding()
             Divider()
             HStack(spacing:15) {
-                Button("排序分组") { files.sort { $0.url.pathExtension == $1.url.pathExtension ? $0.name.localizedStandardCompare($1.name) == .orderedAscending : $0.url.pathExtension < $1.url.pathExtension } }.help("按格式、文件名排序")
+                Button("按类型排序") { files.sort { $0.url.pathExtension == $1.url.pathExtension ? $0.name.localizedStandardCompare($1.name) == .orderedAscending : $0.url.pathExtension < $1.url.pathExtension } }.help("按格式、文件名排序")
+                Button("自动规则") { rulesEditor = true }
                 Button("整批预览") { launch(.preview) }
                 Button("打印检查") { launch(.check) }
                 Button("证件打印") { launch(.card) }
                 Spacer()
-                Button("打印模板") { navigate(.templates) }
+                Button { applyEdit(journal.undo()) } label: { Image(systemName:"arrow.uturn.backward") }.disabled(journal.past.isEmpty).help("撤销")
+                Button { applyEdit(journal.redo()) } label: { Image(systemName:"arrow.uturn.forward") }.disabled(journal.future.isEmpty).help("重做")
             }.buttonStyle(.borderless).padding(.horizontal).padding(.vertical,9)
             Divider()
             if let removed {
@@ -443,12 +462,13 @@ struct Workspace: View {
             HStack {
                 Text("原件预览").font(.headline)
                 Spacer()
-                Text(selectedFile?.name ?? "").lineLimit(1).truncationMode(.middle).foregroundStyle(.secondary)
                 Button("离线 OCR") { showOCR = true }.disabled(selectedFile == nil)
             }.padding()
             Divider()
             if let file = selectedFile {
-                DocumentPreview(document: file.source)
+                PreviewPane(file:file, select:{ picking = file }, rotate:{
+                    if let i = files.firstIndex(where:{ $0.id == file.id }) { files[i].rotation = (files[i].rotation+90)%360 }
+                }).id(ObjectIdentifier(file.source))
             } else {
                 Text("添加文件后，在这里查看原件").foregroundStyle(.secondary)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -496,7 +516,7 @@ struct Workspace: View {
                         .foregroundStyle(section == tab ? Color.accentColor : Color.primary)
                         .overlay(alignment:.bottom) {
                             if section == tab { Capsule().fill(Color.accentColor).frame(height:3).offset(y:7) }
-                        }.testPoint(tab.rawValue)
+                        }.testPoint(section == tab ? "active-"+tab.rawValue : tab.rawValue)
                 }
                 Spacer()
                 TextField(section == .queue ? "搜索队列中的文件" : "搜索工具或记录", text: section == .queue ? $query : $librarySearch)
@@ -531,6 +551,13 @@ struct Workspace: View {
             }
         }
         .background(WindowLink())
+        .onChange(of:EditState(files:files,layout:layout)) { state in
+            if !importing { journal.save(state) }
+        }
+        .onChange(of:importing) { busy in
+            if !busy { journal.save(EditState(files:files,layout:layout)) }
+        }
+        .sheet(isPresented:$rulesEditor) { RulesEditor(files:$files) }
         .background(Button("搜索") { searchFocus = true }.keyboardShortcut("f").hidden())
         .preferredColorScheme(darkMode.map { $0 ? .dark : .light })
         .disabled(importing)
@@ -600,6 +627,9 @@ struct Workspace: View {
                     selected = item.id
                 }
             }
+        }
+        .sheet(isPresented:Binding(get:{invoices != nil},set:{if !$0 {invoices = nil}})) {
+            if let invoices { InvoiceView(document:invoices,save:save) { pdf in _ = try submit(pdf,mode:"发票打印") } }
         }
         .sheet(isPresented:$printerSheet) {
             PrinterChooser(selected:$printer)
