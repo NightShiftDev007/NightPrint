@@ -109,6 +109,7 @@ struct StudioView: View {
                 }
             }
         }.frame(width:900,height:556)
+        .background(Color(nsColor:.windowBackgroundColor))
         .modifier(ProblemAlert(message:$error))
         .task(id: options) {
             let request = options

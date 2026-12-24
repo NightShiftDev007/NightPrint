@@ -55,10 +55,17 @@ extension Check {
         win.center()
         win.makeKeyAndOrderFront(nil)
         let watch = FolderWatch()
-        win.contentView = NSHostingView(rootView: Workspace(watcher:watch,history:history))
+        win.contentView = NSHostingView(rootView: Workspace(watcher:watch,history:history).frame(width:1280,height:810))
+        win.setContentSize(NSSize(width:1280,height:810))
+        win.center()
         pump(0.6)
-        let sample = try QueueFile(dir.appendingPathComponent("原件.pdf"))
-        watch.delivery = [sample]
+        let sample = try QueueFile(dir.appendingPathComponent("文本.txt"))
+        let image = try QueueFile(dir.appendingPathComponent("图片.png"))
+        let pdf = try QueueFile(dir.appendingPathComponent("原件.pdf"))
+        watch.delivery = [pdf,sample,image]
+        history.clear()
+        history.add("活动安排.pdf",pages:4,printer:"Office A4")
+        history.add("签到表.xlsx",pages:2,printer:"Office A4")
         pump(0.5)
         func snapshot(_ name:String) throws {
             guard let view = win.contentView, let bitmap = view.bitmapImageRepForCachingDisplay(in:view.bounds) else { return }
@@ -74,7 +81,7 @@ extension Check {
             try snapshot(String(describing:tab))
         }
         try check(marker("跨文件拼版",in:win.contentView!) != nil, "open tool gallery")
-        let batch = try PrintBatch([sample])
+        let batch = try PrintBatch([image,image,image,image])
         let input = try StudioInput(.grid,batch:batch)
         win.contentView = NSHostingView(rootView:StudioView(input:input,save:{_ in},send:{_ in}))
         pump(0.7)

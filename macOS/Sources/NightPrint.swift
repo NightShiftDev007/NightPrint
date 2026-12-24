@@ -550,6 +550,7 @@ struct Workspace: View {
                 batchWorkspace
             }
         }
+        .background(Color(nsColor:.windowBackgroundColor))
         .background(WindowLink())
         .onChange(of:EditState(files:files,layout:layout)) { state in
             if !importing { journal.save(state) }
