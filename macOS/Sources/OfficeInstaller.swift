@@ -27,31 +27,21 @@ enum OfficeInstaller {
     }
 
     enum Step: Equatable {
-        case download(Int), verify, install, validate
+        case download(Mirror, Int, Int64, Int64, Int), verify, install, validate
         var label: String {
             switch self {
-            case .download(let percent): return "正在下载 LibreOffice · \(percent)%"
+            case let .download(mirror, attempt, bytes, rate, idle):
+                let source = "\(mirror.rawValue) · \(attempt)/4"
+                if bytes == 0 { return "连接中 · \(source) · \(max(0, 15-idle)) 秒无响应后换源" }
+                let speed = rate < 1_000_000 ? String(format: "%.1f KB/s", Double(rate)/1000) : String(format: "%.1f MB/s", Double(rate)/1_000_000)
+                let received = bytes < 1_000_000 ? String(format: "%.1f KB", Double(bytes)/1000) : String(format: "%.1f MB", Double(bytes)/1_000_000)
+                let progress = String(format: "%.1f%%", Double(bytes)*100/Double(expectedBytes))
+                let status = idle >= 2 ? "\(max(0, 15-idle)) 秒后换源" : speed
+                return "\(source) · \(received) · \(progress) · \(status)"
             case .verify: return "正在核对安装包…"
             case .install: return "正在安装到当前用户的应用程序目录…"
             case .validate: return "正在验证应用签名…"
             }
-        }
-    }
-
-    private final class Download: NSObject, URLSessionDownloadDelegate, @unchecked Sendable {
-        let update: @Sendable (Step) -> Void
-        private var reported = 0
-        init(_ update: @escaping @Sendable (Step) -> Void) { self.update = update }
-        func urlSession(_ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
-                        newRequest request: URLRequest, completionHandler: @escaping (URLRequest?) -> Void) {
-            completionHandler(request.url?.scheme == "https" ? request : nil)
-        }
-        func urlSession(_ session: URLSession, downloadTask: URLSessionDownloadTask, didFinishDownloadingTo location: URL) {}
-        func urlSession(_ session: URLSession, downloadTask: URLSessionDownloadTask, didWriteData bytesWritten: Int64,
-                        totalBytesWritten: Int64, totalBytesExpectedToWrite: Int64) {
-            if totalBytesWritten > expectedBytes { downloadTask.cancel(); return }
-            let percent = Int(totalBytesWritten * 100 / expectedBytes)
-            if percent > reported { reported = percent; update(.download(percent)) }
         }
     }
 
@@ -69,7 +59,7 @@ enum OfficeInstaller {
         guard hash.finalize().map({ String(format: "%02x", $0) }).joined() == digest else { throw invalid }
     }
 
-    static func install(update: @escaping @Sendable (Step) -> Void) async throws {
+    static func install(preferred: Mirror?, update: @escaping @Sendable (Step) -> Void) async throws {
         let fm = FileManager.default
         let target = destination
         let parent = target.deletingLastPathComponent()
@@ -78,19 +68,10 @@ enum OfficeInstaller {
             throw PrintIssue("目标位置已有 LibreOffice，无法使用且不会覆盖。请手动检查后重试。")
         }
 
-        let config = URLSessionConfiguration.ephemeral
-        config.timeoutIntervalForRequest = 60
-        config.timeoutIntervalForResource = 1800
-        let session = URLSession(configuration: config)
-        defer { session.invalidateAndCancel() }
-        update(.download(0))
-        let (file, response) = try await session.download(from: source, delegate: Download(update))
-        defer { try? fm.removeItem(at: file) }
-        guard let http = response as? HTTPURLResponse, http.statusCode == 200, http.url?.scheme == "https" else {
-            throw PrintIssue("官方下载地址暂时不可用，请重试或从官网下载。")
+        let file = try await fetch(preferred: preferred, update: update) { mirror, url, index in
+            try await transfer(mirror, to: url, attempt: index, update: update)
         }
-        update(.verify)
-        try verify(file)
+        defer { try? fm.removeItem(at: file) }
         try Task.checkCancellation()
         try fm.createDirectory(at: parent, withIntermediateDirectories: true)
         let temp = parent.appendingPathComponent(".NightPrint-\(UUID().uuidString)", isDirectory: true)
@@ -137,6 +118,9 @@ final class OfficeSetup: NSObject, ObservableObject, NSWindowDelegate {
     @Published private(set) var step: OfficeInstaller.Step?
     @Published private(set) var failure: String?
     @Published private(set) var stopping = false
+    @Published var preferred: OfficeInstaller.Mirror?
+    private var restart = false
+    private var generation = UUID()
     private var job: Task<Void, Never>?
     private var requests = [CheckedContinuation<Bool, Never>]()
     private(set) var panel: NSPanel?
@@ -146,7 +130,7 @@ final class OfficeSetup: NSObject, ObservableObject, NSWindowDelegate {
         return await withCheckedContinuation { continuation in
             requests.append(continuation)
             if let panel { panel.makeKeyAndOrderFront(nil); return }
-            let window = NSPanel(contentRect: NSRect(x: 0, y: 0, width: 500, height: 280),
+            let window = NSPanel(contentRect: NSRect(x: 0, y: 0, width: 500, height: 326),
                                  styleMask: [.titled, .closable], backing: .buffered, defer: false)
             window.title = "NightPrint · Office 文档支持"
             window.delegate = self
@@ -164,15 +148,26 @@ final class OfficeSetup: NSObject, ObservableObject, NSWindowDelegate {
         guard job == nil else { return }
         if Office.available { finish(true); return }
         failure = nil
-        step = .download(0)
+        let id = UUID()
+        generation = id
+        let choice = preferred
+        step = .download(OfficeInstaller.Mirror.order(choice)[0], 1, 0, 0, 0)
         job = Task {
             do {
-                try await OfficeInstaller.install { [weak self] stage in
-                    Task { @MainActor in if self?.job != nil { self?.step = stage } }
+                try await OfficeInstaller.install(preferred: choice) { [weak self] stage in
+                    Task { @MainActor in if self?.generation == id && self?.job != nil { self?.step = stage } }
                 }
                 finish(true)
             } catch {
-                if Task.isCancelled { finish(false); return }
+                if Task.isCancelled {
+                    if restart {
+                        job = nil
+                        restart = false
+                        stopping = false
+                        start()
+                    } else { finish(false) }
+                    return
+                }
                 step = nil
                 job = nil
                 failure = error.localizedDescription
@@ -180,7 +175,17 @@ final class OfficeSetup: NSObject, ObservableObject, NSWindowDelegate {
         }
     }
 
+    func switchSource() {
+        guard case .download(let current, _, _, _, _)? = step, !stopping else { return }
+        let mirrors = OfficeInstaller.Mirror.order(nil)
+        if let index = mirrors.firstIndex(of: current) { preferred = mirrors[(index + 1) % mirrors.count] }
+        restart = true
+        stopping = true
+        job?.cancel()
+    }
+
     func cancel() {
+        restart = false
         if let job { stopping = true; job.cancel() }
         else { finish(Office.available) }
     }
@@ -217,15 +222,27 @@ struct OfficePrompt: View {
                 .foregroundStyle(.secondary)
             Text("~/Applications/LibreOffice.app").font(.system(.caption, design: .monospaced))
             if let stage = setup.step {
-                if case .download(let percent) = stage { ProgressView(value: Double(percent), total: 100) }
-                else { ProgressView().controlSize(.small) }
-                Text(setup.stopping ? "正在取消并清理临时文件…" : stage.label)
-            } else if let failure = setup.failure {
-                Text(failure).foregroundStyle(.red).fixedSize(horizontal: false, vertical: true)
+                if case let .download(_, _, bytes, _, _) = stage, bytes > 0 {
+                    ProgressView(value: Double(bytes), total: Double(OfficeInstaller.expectedBytes))
+                } else { ProgressView().controlSize(.small) }
+                Text(setup.stopping ? "正在停止并清理临时文件…" : stage.label).monospacedDigit().font(.callout)
+            } else {
+                Picker("首选下载源", selection: $setup.preferred) {
+                    Text("自动选择").tag(OfficeInstaller.Mirror?.none)
+                    ForEach(OfficeInstaller.Mirror.allCases, id: \.self) { mirror in
+                        Text(mirror.rawValue).tag(Optional(mirror))
+                    }
+                }
+                if let failure = setup.failure {
+                    Text(failure).foregroundStyle(.red).fixedSize(horizontal: false, vertical: true)
+                }
             }
             HStack {
                 if setup.step == nil {
                     Link("前往官网", destination: OfficeInstaller.manual)
+                }
+                if case .download? = setup.step {
+                    Button("换源重下") { setup.switchSource() }.disabled(setup.stopping).testPoint("office-switch")
                 }
                 Spacer()
                 Button(setup.step == nil ? "暂不安装" : "取消安装") { setup.cancel() }

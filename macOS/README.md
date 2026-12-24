@@ -1,4 +1,4 @@
-# NightPrint for macOS · 0.3.1 开发预览
+# NightPrint for macOS · 0.3.2 开发预览
 
 本分支用于验证 macOS 13 及以上版本的 Apple 芯片和 Intel Mac。Windows 正式版仍从 [Releases](https://github.com/NightShiftDev007/NightPrint/releases) 下载。
 
@@ -9,6 +9,12 @@
 3. 等复制结束，推出磁盘映像，从「应用程序」打开 NightPrint。预览版只有本地临时签名，未经 Apple 公证，系统可能阻止运行。
 
 开发者可在已安装 Xcode 命令行工具和 Python 3.11 或更高版本的 Mac 上从仓库根目录运行 `bash macOS/build.sh`。打包脚本使用临时 Python 环境生成访达布局，构建时需要联网下载依赖。使用安装包无需安装 Python。
+
+## 0.3.2 · 下载源和进度
+
+LibreOffice 安装窗口可选择官方自动分配、清华大学、北京外国语大学或南京大学镜像。自动选择时，系统地区为中国大陆会优先使用清华大学镜像。下载开始后可查看实际收到的数据量、速度和进度。
+
+连续 15 秒没有收到新数据或下载出错时会尝试下一个来源。速度太慢时点「换源重下」即可立即切换。换源从头下载，不会拼接不同镜像的数据。每个来源都使用同一个对应架构的官方 SHA-256 校验值。取消安装将停止后续尝试。
 
 ## 0.3.1 · 按需安装 LibreOffice
 
