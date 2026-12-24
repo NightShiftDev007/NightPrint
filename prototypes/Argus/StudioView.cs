@@ -263,7 +263,7 @@ public partial class Desk
         if(m.Tool==Kit.Card)
         {
             p.Flag("隐私模式 · 不记录此次排版打印历史",s.Private,v=>s.Private=v);
-            p.Help("原队列的源文件路径仍受任务自动保存设置管理。先核对自动检测的四角，必要时在「页面」中修正。");
+            p.Help("手动保存的任务文件包含源文件路径。先核对自动检测的四角，必要时在「页面」中修正。");
         }
         if(m.Tool==Kit.Sets)
         {

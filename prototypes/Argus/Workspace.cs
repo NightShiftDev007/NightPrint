@@ -38,10 +38,20 @@ public partial class Desk
     void RestoreDesktop()
     {
         if (TrayIcon.IsVisible) TrayIcon.Restore();
+        if (IsActive && IsVisible) return;
         if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
         Show();
         Activate();
-        OfferRecovery();
+    }
+
+    void ShowDesktopTray()
+    {
+        try { TrayIcon.ShowPersistent(this); }
+        catch (Exception ex)
+        {
+            FileLogger.Write("托盘图标注册失败：" + ex.Message);
+            StatusNotice(Local("托盘图标未能显示，请检查系统通知区域。"));
+        }
     }
 
     void StartServices()

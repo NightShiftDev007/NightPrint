@@ -35,6 +35,7 @@ namespace BatchPrintCN
     {
         private static System.Windows.Forms.NotifyIcon _icon;
         private static Window _owner;
+        private static bool _resident;
 
         /// <summary>托盘菜单里点「退出」→ 由主窗口接手既有退出清理流程。
         /// 单槽而不是事件：自检一轮要构造几十个窗口实例，+= 会越攒越多，触发时会给早已废弃的窗口发退出请求；
@@ -49,21 +50,30 @@ namespace BatchPrintCN
         /// <summary>悬停文字（走资源键，中英都对；NotifyIcon.Text 有长度上限，键值须短）。</summary>
         public static string TipText { get { return L("s.TrayTip"); } }
 
-        /// <summary>把窗口收进托盘：先建/显图标，再隐藏窗口——任务栏按钮随窗口一起消失（修A 口径：Hide 而非仅 Minimized）。</summary>
+        /// <summary>Register without hiding the window. Other hosts can retain minimize-only behavior.</summary>
+        public static void ShowPersistent(Window w)
+        {
+            ShowFor(w);
+            _resident = true;
+        }
+
+        private static void ShowFor(Window w)
+        {
+            if (w == null) throw new ArgumentNullException(nameof(w));
+            _owner = w;
+            Ensure();
+            _icon.Text = TipText;
+            _icon.Visible = true;
+        }
+
         public static void HideToTray(Window w)
         {
             if (w == null) return;
-            _owner = w;
-            Ensure();
-            _icon.Text = TipText;                       // 语言可能已切换，每次进托盘刷新一次
-            _icon.Visible = true;
+            ShowFor(w);
             w.Hide();
         }
 
-        /// <summary>
-        /// 恢复主窗口：显示 + 退出最小化态 + 取焦点 + 置前（Topmost 打一下再放回是 WPF 里唯一稳的"带到最前"写法），
-        /// 窗口回到任务栏可见后托盘图标即收回（不留两个入口）。
-        /// </summary>
+        /// <summary>恢复窗口，同时保留宿主的置顶和托盘偏好。</summary>
         public static void Restore()
         {
             Window w = _owner;
@@ -73,19 +83,23 @@ namespace BatchPrintCN
                 if (w.WindowState == WindowState.Minimized) w.WindowState = WindowState.Normal;
                 w.ShowInTaskbar = true;
                 w.Activate();
-                w.Topmost = true; w.Topmost = false;
+                if (!w.Topmost) { w.Topmost = true; w.Topmost = false; }
                 try { w.Focus(); } catch { }
             }
-            SetVisible(false);
+            if (!_resident) SetVisible(false);
         }
 
         /// <summary>退出/清理时释放图标（NotifyIcon 不 Dispose 会在托盘上留一个死图标，直到资源管理器重启）。</summary>
         public static void Dispose()
         {
+            _resident = false;
+            var image = _icon?.Icon;
             try { if (_icon != null) { _icon.Visible = false; _icon.Dispose(); } } catch { }
+            image?.Dispose();
             _icon = null;
             _menu = null;
             _owner = null;
+            ExitRequested = null;
         }
 
         private static void SetVisible(bool v)
@@ -126,7 +140,7 @@ namespace BatchPrintCN
                 t.Stop();
                 try
                 {
-                    if (_icon == null) return;
+                    if (_icon == null || _resident) return;
                     Window w = _owner;
                     SetVisible(w != null && !w.IsVisible);      // 主窗口此刻仍收在托盘里就留着，否则收回
                 }
@@ -161,7 +175,9 @@ namespace BatchPrintCN
         {
             if (_icon != null) return;
             var ni = new System.Windows.Forms.NotifyIcon();
-            try { ni.Icon = LoadIcon(); } catch { }
+            try { ni.Icon = LoadIcon(); }
+            catch (Exception ex) { FileLogger.Write("托盘图标加载失败：" + ex.Message); }
+            if (ni.Icon == null) ni.Icon = (System.Drawing.Icon)System.Drawing.SystemIcons.Application.Clone();
             ni.Text = TipText;
             ni.Visible = false;
             ni.MouseClick += (s, e) => HandleClick(e.Button == System.Windows.Forms.MouseButtons.Left);

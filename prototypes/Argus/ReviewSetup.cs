@@ -78,6 +78,13 @@ public partial class Desk
         try
         {
             PrepareRoot(dest);
+            var obsolete = Path.Combine(old, "last-queue.json");
+            File.WriteAllText(obsolete, "legacy queue");
+            File.WriteAllText(Path.Combine(old,"recent-tasks.json"), "[]");
+            CopyAppData(old,Path.Combine(dest,"data"));
+            Verify(!File.Exists(Path.Combine(dest,"data","last-queue.json")) &&
+                File.ReadAllText(obsolete) == "legacy queue" && File.Exists(Path.Combine(dest,"data","recent-tasks.json")),
+                "preserve manual task list without moving old queue snapshots");
             AppPaths.UseRoot(dest);
             Verify(AppPaths.DataDir==Path.Combine(dest,"data") && AppPaths.HistoryDir==Path.Combine(dest,"history") &&
                 AppPaths.PrintoutDir==Path.Combine(dest,"printout") && AppPaths.LogsDir==Path.Combine(dest,"logs") &&
@@ -104,6 +111,16 @@ public partial class Desk
         {
             docs.Add(file);docs.Add(sample);current=file;RefreshAll();
             capture("nightprint-queue",1360,856);
+            var close = new System.ComponentModel.CancelEventArgs();
+            HandleClose(this,close);
+            Verify(close.Cancel && DialogFooter.Children.Count == 3 &&
+                Shade.Visibility == System.Windows.Visibility.Visible, "default close must ask");
+            capture("close-choice",1100,720);
+            ((Button)DialogFooter.Children[0]).RaiseEvent(new System.Windows.RoutedEventArgs(Button.ClickEvent));
+            Verify(Shade.Visibility == System.Windows.Visibility.Collapsed && docs.Count == 2, "cancel close keeps queue");
+            TaskMenu();
+            Verify(ContentStack.Children.OfType<Button>().Count() == 2, "manual save and open only");
+            CloseDialog();
             Navigate(Section.Tools);
             capture("nightprint-tools",1360,856);
             Navigate(Section.Print);

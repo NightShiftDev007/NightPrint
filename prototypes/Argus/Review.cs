@@ -14,6 +14,7 @@ public partial class Desk
     // Off-screen rendering for visual review, without creating a visible desktop window.
     void Review(string folder)
     {
+        folder = Path.GetFullPath(folder);
         Directory.CreateDirectory(folder);
         void Capture(string name, int w = 1360, int h = 856)
         {

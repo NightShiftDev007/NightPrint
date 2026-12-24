@@ -46,6 +46,7 @@ public partial class Desk
                 theme=options.Theme;
                 preferences.English=options.English;
                 preferences.Close=options.Close;
+                preferences.CloseChosen=true;
                 preferences.Animations=options.Animations;
                 Topmost=preferences.AlwaysOnTop=options.AlwaysOnTop;
                 preferences.StartInTray=options.StartInTray;

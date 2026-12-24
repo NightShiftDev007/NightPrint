@@ -81,7 +81,6 @@ public partial class Desk
         Edits.Past.Add(snapshot);
         if (Edits.Past.Count > 30) Edits.Past.RemoveAt(0);
         PruneEdits();
-        ScheduleSave();
     }
 
     void PruneEdits()
@@ -151,7 +150,6 @@ public partial class Desk
             Query.Text = target.Query;
             RefreshAll();
             PruneEdits();
-            ScheduleSave();
             Reveal(current);
         }
         catch (Exception ex) { Message("无法恢复队列", ex.Message); }
@@ -165,7 +163,6 @@ public partial class Desk
 
     void ReleaseQueues()
     {
-        FlushSave();
         foreach (var d in sampleEdits.Retained.Concat(desktopEdits.Retained).Concat(localQueue).Concat(demoQueue).Distinct())
             d.ReleasePreview();
     }

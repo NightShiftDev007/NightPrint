@@ -1,6 +1,26 @@
 # NightPrint 更新日志
 
-[最新下载](https://github.com/NightShiftDev007/NightPrint/releases/latest) · [图文指南](docs/README.md) · [完整手册](prototypes/Argus/README.md)
+[最新下载](https://github.com/NightShiftDev007/NightPrint/releases/latest) · [全部发行版](https://github.com/NightShiftDev007/NightPrint/releases) · [图文指南](docs/README.md) · [完整手册](prototypes/Argus/README.md)
+
+## 版本下载
+
+| 版本与说明 | 主要更新 | Windows x64 |
+| --- | --- | --- |
+| [v1.0.5](https://github.com/NightShiftDev007/NightPrint/releases/tag/v1.0.5) | 托盘常驻、关闭方式询问、手动保存队列 | [安装包](https://github.com/NightShiftDev007/NightPrint/releases/download/v1.0.5/NightPrint-1.0.5-win-x64-Setup.exe) · [SHA-256](https://github.com/NightShiftDev007/NightPrint/releases/download/v1.0.5/SHA256SUMS.txt) |
+| [v1.0.4](https://github.com/NightShiftDev007/NightPrint/releases/tag/v1.0.4) | 产品名称统一为 NightPrint | [安装包](https://github.com/NightShiftDev007/NightPrint/releases/download/v1.0.4/NightPrint-1.0.4-win-x64-Setup.exe) · [SHA-256](https://github.com/NightShiftDev007/NightPrint/releases/download/v1.0.4/SHA256SUMS.txt) |
+| [v1.0.3](https://github.com/NightShiftDev007/NightPrint/releases/tag/v1.0.3) | 监视文件夹托盘选表、打印边界检查与新图标 | [安装包](https://github.com/NightShiftDev007/NightPrint/releases/download/v1.0.3/NightPrint-1.0.3-win-x64-Setup.exe) · [SHA-256](https://github.com/NightShiftDev007/NightPrint/releases/download/v1.0.3/SHA256SUMS.txt) |
+| [v1.0.2](https://github.com/NightShiftDev007/NightPrint/releases/tag/v1.0.2) | 统一保存位置与历史管理 | [安装包](https://github.com/NightShiftDev007/NightPrint/releases/download/v1.0.2/NightPrint-1.0.2-win-x64-Setup.exe) · [SHA-256](https://github.com/NightShiftDev007/NightPrint/releases/download/v1.0.2/SHA256SUMS.txt) |
+
+早期版本仅提供源码标签，可查看 [v1.0.1 源码](https://github.com/NightShiftDev007/NightPrint/tree/v1.0.1) 和 [v1.0.0 源码](https://github.com/NightShiftDev007/NightPrint/tree/v1.0.0)。下载不同版本时请分开保存各自的 `SHA256SUMS.txt`。
+
+## NightPrint 1.0.5
+
+[v1.0.5 正式发布](https://github.com/NightShiftDev007/NightPrint/releases/tag/v1.0.5) · [启动与关闭](docs/settings.md#启动与关闭) · [保存打印任务](docs/README.md#保留当前队列)
+
+- 移除队列自动保存与启动恢复提示。退出前可按 `Ctrl+S` 手动保存任务，打印历史和工具箱续打计划仍保留。
+- 程序运行期间常驻 Windows 系统托盘，显示或恢复主窗口后图标仍保留。左键打开窗口，右键可退出。
+- 主窗口默认每次询问关闭方式，可选「取消」「退出程序」或「最小化到托盘」。旧版直接退出的设置会重置为「每次询问」，需要直接退出时可在「启动与关闭」重新选择。
+- 升级前请先手动保存需要继续处理的队列。旧版自动快照保留在原目录，新版不再读取、写入或迁移这些快照。
 
 ## NightPrint 1.0.4
 

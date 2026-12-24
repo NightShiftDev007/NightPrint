@@ -56,7 +56,7 @@ public partial class Desk
         UpdateAiListener();
         Topmost=preferences.AlwaysOnTop;
         if(startPage=="--startup" && preferences.StartInTray) MinimizeToTray();
-        else if(section==Section.Print) {Pan.Focus();OfferRecovery();}
+        else if(section==Section.Print) Pan.Focus();
     }
 
     static bool IsAdmin()
@@ -75,8 +75,6 @@ public partial class Desk
     {
         if(reviewing || busy || IsAdmin())return;
         if(pendingPaths.Count>0) {Message("暂时无法重启","请先处理从资源管理器加入的文件，再在设置中请求授权。");return;}
-        FlushSave();
-        if(dirtyQueue){Message("暂时无法重启","请先保存当前任务。");return;}
         try
         {
             var info=new ProcessStartInfo(DesktopPath){UseShellExecute=true,Verb="runas",WorkingDirectory=AppContext.BaseDirectory};

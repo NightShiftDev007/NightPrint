@@ -260,6 +260,14 @@ public partial class Desk
         bool paused = true;
         var oldStore = WatchRuleStore.PathOverride;
         string store = Path.Combine(scratch.FullName, "rules.json");
+        // Created can fire before the writer flushes. Use a completed file for
+        // tests which assert an outcome after exactly one clock advance.
+        void PublishSample(string path, string content)
+        {
+            var staging = Path.Combine(scratch.FullName, "~$sample.tmp");
+            try { File.WriteAllText(staging, content); File.Move(staging, path); }
+            finally { File.Delete(staging); }
+        }
         try
         {
             WatchRuleStore.PathOverride = () => store;
@@ -294,8 +302,8 @@ public partial class Desk
             WatchEngine.Apply(new[] { rule });
             File.WriteAllText(temp, "not a document");
             File.WriteAllText(archive, "already archived");
-            File.WriteAllText(skipped, "test,1");
-            File.WriteAllText(file, "offline sample");
+            PublishSample(skipped, "test,1");
+            PublishSample(file, "offline sample");
             File.SetAttributes(file, FileAttributes.ReadOnly);
             if (!WatchEngine.IsTracking(rule.Id) || !SpinWait.SpinUntil(() => WatchEngine.PendingCount(rule.Id) >= 2, 3000))
                 throw new InvalidOperationException("Watcher events");
@@ -314,7 +322,7 @@ public partial class Desk
                 throw new InvalidOperationException("Watcher filters");
             File.Delete(archive);
             File.Delete(skipped);
-            File.WriteAllText(refused, "rejection");
+            PublishSample(refused, "rejection");
             if (!SpinWait.SpinUntil(() => WatchEngine.PendingCount(rule.Id) > 0, 3000))
                 throw new InvalidOperationException("Watcher rejection event");
             WatchEngine.Clock = () => DateTime.Now.AddSeconds(7);

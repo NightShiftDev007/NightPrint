@@ -93,7 +93,6 @@ public partial class Desk
         field.TextChanged += (_, _) =>
         {
             if (!recorded) Remember("页码范围");
-            else ScheduleSave();
             recorded = true;
             Feedback();
             var verdict = RangeVerdict.Build(field.Text, doc.Count);

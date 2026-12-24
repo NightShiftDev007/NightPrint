@@ -74,6 +74,7 @@ public partial class Desk : Window
             _ = window.ListenForFiles();
             window.Loaded += (_, _) =>
             {
+                window.ShowDesktopTray();
                 window.EnqueuePaths(incoming);
                 if (!window.preferences.SetupDone) window.ShowSetup();
                 else window.StartDesktop();
@@ -97,7 +98,6 @@ public partial class Desk : Window
         if (review) demoQueue.AddRange(Document.Samples());
         LoadPreferences(review);
         SetUpPickers();
-        saveDelay.Tick += (_, _) => FlushSave();
 
         undoTimer.Tick += (_, _) => ForgetRemoval();
         clock.Tick += (s, e) => onTick?.Invoke(s, e);

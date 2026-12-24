@@ -283,7 +283,7 @@ public partial class Desk
             if (!int.TryParse(count.Text, out int value) || value is < 1 or > 99) return;
             if (value != d.Copies)
             {
-                if (!editingCopies) Remember("份数"); else ScheduleSave();
+                if (!editingCopies) Remember("份数");
                 editingCopies = count.IsKeyboardFocused;
             }
             d.Copies = value;

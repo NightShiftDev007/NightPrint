@@ -22,7 +22,7 @@ public partial class Desk
 
     static void CopyAppData(string source,string destination) =>
         CopyMissing(source,destination,"history.db","match-rules.json","watch-rules.json","desktop-templates.json",
-            "last-queue.json","last-print-plan.json","recent-tasks.json");
+            "last-print-plan.json","recent-tasks.json");
 
     static void UpgradeFolders()
     {
@@ -41,8 +41,6 @@ public partial class Desk
     void StageRoot(string root)
     {
         PrepareRoot(root);
-        FlushSave();
-        if(dirtyQueue)throw new IOException("当前队列尚未保存，请先检查数据目录。");
         if(SameCommand(root,AppPaths.Root))return;
         CopyAppData(AppPaths.DataDir,Path.Combine(root,"data"));
         CopyMissing(AppPaths.HistoryDir,Path.Combine(root,"history"),"desktop-history.json","usage.json");

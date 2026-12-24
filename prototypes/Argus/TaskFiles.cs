@@ -6,7 +6,6 @@ using System.Text.Json;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
-using System.Windows.Threading;
 using BatchPrintCN;
 using Microsoft.Win32;
 
@@ -15,9 +14,6 @@ namespace NightPrint;
 public partial class Desk
 {
     sealed record TaskFile(int Version, bool Local, Preset Options, JobRow[] Items);
-    readonly DispatcherTimer saveDelay = new() { Interval = TimeSpan.FromMilliseconds(600) };
-    bool offeredRecovery, dirtyQueue;
-    string RecoveryPath => StorePath("last-queue");
     string RecentPath => StorePath("recent-tasks");
     TaskFile CurrentTask() => new(1, live, CurrentPreset(), docs.Select(SaveRow).ToArray());
 
@@ -33,31 +29,6 @@ public partial class Desk
         finally { if (File.Exists(tmp)) File.Delete(tmp); }
     }
 
-    void ScheduleSave()
-    {
-        if (!live || reviewing || !preferences.RememberQueue) return;
-        dirtyQueue = true;
-        saveDelay.Stop();
-        saveDelay.Start();
-    }
-
-    void FlushSave()
-    {
-        saveDelay.Stop();
-        if (!dirtyQueue || reviewing || !live) return;
-        if (busy || importing || applyingFit) { saveDelay.Start(); return; }
-        try
-        {
-            WriteJson(RecoveryPath, CurrentTask());
-            dirtyQueue = false;
-        }
-        catch (Exception ex)
-        {
-            settingWarning = "队列自动保存失败  " + ex.Message;
-            if (Shade.Visibility != Visibility.Visible) Message("队列自动保存失败", ex.Message);
-        }
-    }
-
     List<string> Recent()
     {
         try { return reviewing || !File.Exists(RecentPath) ? new() :
@@ -67,7 +38,7 @@ public partial class Desk
 
     void TrackRecent(string path)
     {
-        if (reviewing || path == RecoveryPath) return;
+        if (reviewing) return;
         try { WriteJson(RecentPath, Recent().Prepend(path).Distinct(StringComparer.OrdinalIgnoreCase).Take(8).ToArray()); }
         catch (Exception ex) { settingWarning = ex.Message; }
     }
@@ -99,19 +70,11 @@ public partial class Desk
             var open = new OpenFileDialog { Filter = "NightPrint|*.printpile" };
             if (open.ShowDialog(this) == true) AskLoad(open.FileName);
         });
-        if (live && File.Exists(RecoveryPath)) Choice("恢复上次本机队列", () => AskLoad(RecoveryPath));
         var recent = Recent();
         if (recent.Count > 0) Note("最近打开");
         foreach (var path in recent.Where(s => !string.IsNullOrWhiteSpace(s)))
             Choice(Path.GetFileName(path) + "   ·   " + Path.GetDirectoryName(path), () => AskLoad(path));
         Finish("关闭", CloseDialog);
-    }
-
-    void OfferRecovery()
-    {
-        if (!preferences.RememberQueue || !started || reviewing || offeredRecovery || !live || section != Section.Print || busy || !IsLoaded) return;
-        offeredRecovery = true;
-        if (docs.Count == 0 && File.Exists(RecoveryPath)) AskLoad(RecoveryPath, true);
     }
 
     static TaskFile ReadTask(string path)
@@ -146,19 +109,19 @@ public partial class Desk
         }
     }
 
-    void AskLoad(string path, bool recovery = false)
+    void AskLoad(string path)
     {
         try
         {
             var task = ReadTask(path);
             ValidateTask(task);
-            if (task.Items.Length == 0) { if (!recovery) Message("打印任务", "该任务中没有文件。"); return; }
+            if (task.Items.Length == 0) { Message("打印任务", "该任务中没有文件。"); return; }
             if (task.Local != live)
             {
                 Message("任务不兼容","该文件是旧版演示任务，无法作为实际打印任务加载。");
                 return;
             }
-            OpenDialog(recovery ? "恢复上次本机队列" : "打开打印任务", 540);
+            OpenDialog("打开打印任务", 540);
             Note($"{task.Items.Length} 个文件  ·  {Describe(task.Options)}");
             Note("将读取以下路径并替换当前队列。仅打开可信任务，恢复后请核对参数，不会自动提交。");
             foreach (var r in task.Items)

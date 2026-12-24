@@ -82,6 +82,7 @@ public partial class Desk
         var close = Selector(closeOptions[(int)preferences.Close], closeOptions, (int)preferences.Close, i =>
         {
             preferences.Close = (CloseBehavior)i;
+            preferences.CloseChosen = true;
             SavePreferences();
             DrawSection();
         });
@@ -89,7 +90,7 @@ public partial class Desk
             SettingRow("开机自启动", "登录 Windows 后启动 NightPrint", Switch(StartsWithWindows(), ChangeStartup)),
             SettingRow("登录后启动到托盘","仅在开机自启动时隐藏主窗口",Toggle(preferences.StartInTray,v=>preferences.StartInTray=v)),
             SettingRow("打印状态提醒","显示设备报告的完成、离线和异常信息",Toggle(preferences.Notifications,v=>preferences.Notifications=v)),
-            SettingRow("关闭窗口时", null, close));
+            SettingRow("关闭窗口时", Local("最小化到托盘可保留当前队列。退出程序会清空队列。"), close));
 
         var device = new Button { Height = 34, Background = B("Control"), BorderBrush = B("Line"), VerticalAlignment = Middle };
         device.HorizontalAlignment = HorizontalAlignment.Stretch;
@@ -118,9 +119,7 @@ public partial class Desk
         Card("\uE713","权限与引导","设置引导 管理员权限 重新配置",
             SettingRow("配置向导","重新选择访问权限和保存位置",ActionButton("重新配置",()=>ShowSetup())),
             SettingRow("管理员权限",IsAdmin()?"当前已是管理员":"普通权限 · 默认推荐",ActionButton(IsAdmin()?"已授权":"请求授权",AdminPrompt)));
-        Card("\uE81C","数据与历史","时间 空间 保留上限 保存位置 打开 清除 路径 虚拟打印机 PDF 队列 数据库 storage history",
-            SettingRow("自动保存队列","更新队列快照，启动后可恢复。关闭后不再自动保存或提示恢复。",Toggle(preferences.RememberQueue,v=>
-            { if(!v)FlushSave();preferences.RememberQueue=v;if(v)ScheduleSave(); })),
+        Card("\uE81C","数据与历史","时间 空间 保留上限 保存位置 打开 清除 路径 虚拟打印机 PDF 数据库 storage history",
             Limits(),StorageRow(AppPaths.Root,ConfirmRoot),StoredRecords(),
             SettingRow("打印前询问保存位置","仅用于 Microsoft Print to PDF。临时选择不会更改默认位置。",Toggle(preferences.AskFolder,v=>preferences.AskFolder=v)));
         Card("\uE945","AI 访问","本地 MCP 客户端 访问 权限 配置 指令 命令",

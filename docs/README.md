@@ -1,15 +1,15 @@
 # NightPrint 图文指南
 
-适用于 Windows 10 / 11 x64 上的 NightPrint v1.0.4。截图来自正式版，文件、打印历史、设备和目录均为示例。第一次启动时队列为空。
+适用于 Windows 10 / 11 x64 上的 NightPrint v1.0.5。截图中的文件、打印历史、设备和目录均为示例。普通启动时队列为空，直接从右键菜单启动时会加入选中的文件。
 
 [下载安装包](https://github.com/NightShiftDev007/NightPrint/releases/latest) · [首次配置与设置](settings.md) · [完整使用手册](../prototypes/Argus/README.md) · [更新日志](../CHANGELOG.md)
 
 ## 校验安装包
 
-在[同一个发布页](https://github.com/NightShiftDev007/NightPrint/releases/tag/v1.0.4)下载 `NightPrint-1.0.4-win-x64-Setup.exe` 和 `SHA256SUMS.txt`，放在同一个文件夹。在该文件夹打开 PowerShell，执行以下命令。
+在[v1.0.5 发布页](https://github.com/NightShiftDev007/NightPrint/releases/tag/v1.0.5)下载 `NightPrint-1.0.5-win-x64-Setup.exe` 和 `SHA256SUMS.txt`，放在同一个文件夹。在该文件夹打开 PowerShell，执行以下命令。旧版请从[版本下载](../CHANGELOG.md#版本下载)获取对应清单。
 
 ```powershell
-$hash = (Get-FileHash -Algorithm SHA256 -LiteralPath .\NightPrint-1.0.4-win-x64-Setup.exe).Hash
+$hash = (Get-FileHash -Algorithm SHA256 -LiteralPath .\NightPrint-1.0.5-win-x64-Setup.exe).Hash
 $hash -eq ((Get-Content -LiteralPath .\SHA256SUMS.txt -TotalCount 1) -split '\s+')[0]
 ```
 
@@ -17,11 +17,19 @@ $hash -eq ((Get-Content -LiteralPath .\SHA256SUMS.txt -TotalCount 1) -split '\s+
 
 ## 安装与升级
 
-退出旧版 NightPrint，包括托盘中的实例，再运行安装包。已有安装版建议沿用原安装目录。若之前使用便携预览版，请先备份原目录中的任务、模板和历史。安装版默认使用独立的数据目录，可在[数据与历史](settings.md#数据与历史)中核对位置。
+**升级前请用旧版的 `Ctrl+S` 保存待办任务。** 新版不再加载旧队列快照。退出旧版 NightPrint，包括托盘中的实例，再运行安装包。已有安装版建议沿用原安装目录。若之前使用便携预览版，请先备份原目录中的任务、模板和历史。安装版默认使用独立的数据目录，可在[数据与历史](settings.md#数据与历史)中核对位置。
 
-启动后在「设置 → 关于 NightPrint」中核对版本。v1.0.4 的窗口、托盘、快捷方式和安装程序统一显示 NightPrint，保留蓝色打印机、月牙和星光图标。已启用文件夹监视时，请先确认监视路径与目标设备。
+启动后在「设置 → 关于 NightPrint」中核对版本号 1.0.5。已启用文件夹监视时，请先确认监视路径与目标设备。
 
 ![NightPrint 正式版的应用图标、版本号与项目来源](screenshots/nightprint-about.png)
+
+## 保留当前队列
+
+- **稍后接着处理**。点主窗口的 ×，选择「最小化到托盘」。左键点击托盘图标即可恢复当前窗口，已启用的监视规则会继续运行。
+- **退出后继续处理**。先按 `Ctrl+S` 另存为 `.printpile` 任务。下次从「任务 → 打开任务文件」加载，或直接拖入任务文件。任务保存源文件路径和参数，请同时保留原文档。
+- **不需要保留**。选择「退出程序」。下次启动不会弹出恢复提示。
+
+![在批量打印页手动另存或打开打印任务](screenshots/nightprint-tasks.png)
 
 ## 从导入到出纸
 
@@ -57,6 +65,8 @@ $hash -eq ((Get-Content -LiteralPath .\SHA256SUMS.txt -TotalCount 1) -split '\s+
 
 | 问题 | 处理方法 |
 | --- | --- |
+| 找不到托盘图标？ | 先看任务栏右侧的「显示隐藏的图标」。NightPrint 运行时会保留图标，退出后移除。 |
+| 点 × 没有选择框？ | 在[启动与关闭](settings.md#启动与关闭)中将「关闭窗口时」改为「每次询问」。 |
 | 为什么没有「演示 / 本机」切换？ | 正式版直接使用本机队列。练习排版时可用整批预览或直接导出 PDF。 |
 | 原稿内容靠近纸边怎么办？ | 「版面体检」的 5 mm 参考带仅用于核对原稿。普通队列可选「缩放到合适页面」。如果自定义比例有裁切提醒，请检查[输出范围](../prototypes/Argus/README.md#检查与输出)。 |
 | 监视文件夹里的表格为什么没有自动打印？ | 多工作表文件需要先勾选工作表并确认。倒计时期间操作过提示，或多条规则指定不同打印机，也会等待手动处理。[查看托盘操作](settings.md#文件夹监视) |

@@ -24,12 +24,12 @@ public partial class Desk
         public bool AlwaysOnTop {get;set;}
         public int RetentionDays {get;set;}
         public int RetentionMb {get;set;}
-        public bool RememberQueue {get;set;}=true;
         public int Theme { get; set; }
         public bool English { get; set; }
         public string Printer { get; set; }
         public bool AskFolder { get; set; } = true;
-        public CloseBehavior Close { get; set; } = CloseBehavior.Exit;
+        public CloseBehavior Close { get; set; } = CloseBehavior.Ask;
+        public bool CloseChosen { get; set; }
     }
 
     Preferences preferences = new();
@@ -61,7 +61,9 @@ public partial class Desk
         }
         catch (Exception ex) { settingWarning = "读取设置失败  " + ex.Message; }
         theme = Math.Clamp(preferences.Theme, 0, ThemeService.Builtin.Count);
-        if (!Enum.IsDefined(preferences.Close)) preferences.Close = CloseBehavior.Exit;
+        // Older versions wrote Exit even when the user never selected a close action.
+        if (!Enum.IsDefined(preferences.Close) || (!preferences.CloseChosen && preferences.Close == CloseBehavior.Exit))
+            preferences.Close = CloseBehavior.Ask;
         deviceName = preferences.Printer;
         TrayIcon.ExitRequested = () => { if (!busy) { exitRequested = true; Close(); } };
     }
@@ -114,8 +116,8 @@ public partial class Desk
         if (exitRequested || preferences.Close == CloseBehavior.Exit) return;
         e.Cancel = true;
         if (preferences.Close == CloseBehavior.Minimize) { MinimizeToTray(); return; }
-        OpenDialog(Local("关闭 NightPrint"));
-        Note(Local("当前队列会自动保存。"));
+        OpenDialog(Local("关闭 NightPrint"), 480);
+        Note(Local("最小化到托盘可保留当前队列。退出程序会清空队列。"));
         DialogFooter.Children.Add(ActionButton("取消", CloseDialog));
         DialogFooter.Children.Add(ActionButton("退出程序", () => { exitRequested = true; Close(); }));
         Finish(Local("最小化到托盘"), () => { CloseDialog(); MinimizeToTray(); });

@@ -25,7 +25,6 @@ public partial class Desk
     void SwitchMode(bool actual)
     {
         if (!reviewing || busy || live == actual) return;
-        FlushSave();
         ForgetRemoval();
         marked.Clear();
 
@@ -52,7 +51,6 @@ public partial class Desk
         Header();
         RefreshAll();
         DrawSection();
-        OfferRecovery();
     }
 
     void BeginWork(string title)
@@ -285,7 +283,6 @@ public partial class Desk
         }
         if (selected.LastOrDefault(d=>d.State=="已提交") is Document last) TrackLastJob(name,last.Name);
         RecordBatch(name, selected, false, result);
-        ScheduleSave();
         RefreshAll();
         Message("打印队列", string.Join("\n", new[] { result, options.PrintoutDirectory }.Concat(reasons).Where(s => s != null)));
     }

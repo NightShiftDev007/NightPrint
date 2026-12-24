@@ -712,7 +712,6 @@ public partial class Desk
                 item.Prepared = null; // The main queue now owns the converted preview.
                 RecordBatch(printerName, new() { doc }, false, watchNote);
                 doc.Enabled = false;
-                ScheduleSave();
             }
             else
             {
