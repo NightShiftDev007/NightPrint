@@ -44,6 +44,10 @@ struct Check {
         let widths = (1..<7).map { Int(result.source.page(at: $0)!.bounds(for: .mediaBox).width) }
         try check(widths == [304, 301, 302, 304, 301, 302], "page order after export")
         try check(first.source.pageCount == 4, "source preserved")
+        var rotated = first
+        rotated.rotation = 90
+        let rotatedDocument = try PrintBatch([rotated]).compose()
+        try check(rotatedDocument.page(at: 0)?.rotation == 90 && first.source.page(at: 3)?.rotation == 0, "non-destructive rotation")
         try check(QueueFile.pages("", count: 2) == [0, 1], "all pages")
         for bad in ["0", "1-5", "2-1", "-1", "1,,2", "1-", "1.2"] {
             try reject(bad) { _ = try QueueFile.pages(bad, count: 4) }

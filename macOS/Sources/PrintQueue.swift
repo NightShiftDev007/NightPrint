@@ -14,6 +14,7 @@ struct QueueFile: Identifiable {
     var included = true
     var range = ""
     var copies = 1
+    var rotation = 0
     var name: String { url.lastPathComponent }
 
     static func read(_ url: URL) async throws -> QueueFile {
@@ -101,6 +102,9 @@ struct PrintBatch {
                 for index in entry.pages {
                     guard let page = entry.file.source.page(at: index)?.copy() as? PDFPage else {
                         throw PrintIssue("无法读取 \(entry.file.name) 第 \(index + 1) 页。")
+                    }
+                    if entry.file.rotation != 0 {
+                        page.rotation = (page.rotation + entry.file.rotation) % 360
                     }
                     output.insert(page, at: output.pageCount)
                 }

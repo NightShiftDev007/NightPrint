@@ -13,7 +13,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   build:
-    runs-on: macos-15
+    runs-on: macos-latest
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
@@ -23,7 +23,7 @@ jobs:
         run: |
           set -o pipefail
           bash macOS/build.sh 2>&1 | tee "$RUNNER_TEMP/build.log" || {
-            grep -E 'error:|Fatal error|^Error|exception|failed' "$RUNNER_TEMP/build.log" | head -15 | while IFS= read -r line; do
+            grep -E 'error:|Fatal error|^Error|exception|failed' "$RUNNER_TEMP/build.log" | tail -15 | while IFS= read -r line; do
               echo "::error::$line"
             done
             exit 1

@@ -1,5 +1,7 @@
 # <img src="prototypes/Argus/Assets/NightPrint.png" width="46" align="center" alt=""> NightPrint
 
+> **当前分支为 macOS 开发预览**，适用于 macOS 13 及以上的 Apple 芯片和 Intel Mac。请先查看 [Mac 版使用说明与功能差异](macOS/README.md)，再从 [GitHub Actions](https://github.com/NightShiftDev007/NightPrint/actions/workflows/macos-preview.yml?query=branch%3Amacos-preview) 下载成功构建的通用 DMG。以下为 Windows 正式版介绍。
+
 把 PDF、Office 文档、图片和文本放进同一个队列，按顺序整套打印，或排在同一张纸上。打印前可逐张核对正反面，也能直接导出可搜索的 PDF。
 
 **[下载 v1.0.6 安装包（Windows x64）](https://github.com/NightShiftDev007/NightPrint/releases/download/v1.0.6/NightPrint-1.0.6-win-x64-Setup.exe)** · [发布说明与校验文件](https://github.com/NightShiftDev007/NightPrint/releases/tag/v1.0.6) · [全部版本](https://github.com/NightShiftDev007/NightPrint/releases) · [图文指南](docs/README.md) · [完整手册](prototypes/Argus/README.md) · [更新日志](CHANGELOG.md)

@@ -49,6 +49,7 @@ struct Workspace: View {
     @State private var confirmClear = false
     @State private var dropping = false
     @State private var importing = false
+    @State private var showTemplates = false
 
     private var selectedFile: QueueFile? {
         files.first { $0.id == selected }
@@ -151,6 +152,26 @@ struct Workspace: View {
                 Text(item.name).fontWeight(.medium).lineLimit(1).truncationMode(.middle).help(item.url.path)
                 Spacer()
                 Text("\(item.source.pageCount) 页").foregroundStyle(.secondary)
+                Menu {
+                    Button("全部页") { file.range.wrappedValue = "" }
+                    Button("只打奇数页") { file.range.wrappedValue = stride(from: 1, through: item.source.pageCount, by: 2).map(String.init).joined(separator: ",") }
+                    Button("只打偶数页") { file.range.wrappedValue = stride(from: 2, through: item.source.pageCount, by: 2).map(String.init).joined(separator: ",") }
+                        .disabled(item.source.pageCount < 2)
+                    Button("倒序打印选页") {
+                        perform {
+                            let pages = try QueueFile.pages(item.range, count: item.source.pageCount)
+                            file.range.wrappedValue = pages.reversed().map { String($0 + 1) }.joined(separator: ",")
+                        }
+                    }
+                    Divider()
+                    Button("顺时针旋转 90°") { file.rotation.wrappedValue = (item.rotation + 90) % 360 }
+                    Button("恢复原方向") { file.rotation.wrappedValue = 0 }
+                    Divider()
+                    Button("在访达中显示") { NSWorkspace.shared.activateFileViewerSelecting([item.url]) }
+                } label: {
+                    if item.rotation == 0 { Image(systemName: "ellipsis.circle") }
+                    else { Text("\(item.rotation)°") }
+                }.fixedSize().help("选页和旋转 · 在整批预览中核对")
             }
             HStack(spacing: 10) {
                 TextField("全部页，例如 1,3-5", text: file.range)
@@ -274,6 +295,7 @@ struct Workspace: View {
         VStack(spacing: 0) {
             HStack(spacing: 14) {
                 Label("批量打印", systemImage: "printer.fill").font(.headline).foregroundStyle(Color.accentColor)
+                Button("打印模板") { showTemplates = true }
                 Button("打印历史") { showHistory = true }
                 Menu("文件夹监视") {
                     Button("选择监视文件夹…") { watcher.choose() }
@@ -314,6 +336,12 @@ struct Workspace: View {
         } isTargeted: { dropping = $0 }
         .onOpenURL { url in if preview == nil { add([url]) } }
         .onChange(of: watcher.failure) { failure in if let failure { message = failure } }
+        .sheet(isPresented: $showTemplates) {
+            Templates(layout: layout, copies: files.first(where: { $0.included })?.copies ?? 1) { preset in
+                layout = preset.mode
+                for i in files.indices where files[i].included { files[i].copies = preset.copies }
+            }
+        }
         .sheet(isPresented: $showHistory) { HistoryView(history: history) }
         .sheet(isPresented: $showOCR) {
             if let file = selectedFile { OCRView(document: file.source, sources: files.map(\.url)) }
