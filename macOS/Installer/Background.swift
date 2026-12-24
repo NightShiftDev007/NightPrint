@@ -24,7 +24,9 @@ func rect(_ x: CGFloat, _ y: CGFloat, _ w: CGFloat, _ h: CGFloat) -> NSRect {
 }
 func shape(_ points: [NSPoint]) -> NSBezierPath {
     let path = NSBezierPath()
-    path.addLines(points)
+    guard let start = points.first else { return path }
+    path.move(to: start)
+    for point in points.dropFirst() { path.line(to: point) }
     path.close()
     return path
 }
