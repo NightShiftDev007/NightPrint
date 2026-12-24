@@ -103,7 +103,7 @@ internal sealed partial class Document
         {
             RequireUnchanged();
             string label = engine == "minipdf" ? "MiniPdf" : job.Diag?.EngineName ?? "Office 转 PDF（自动）";
-            return ReadLayout(output, label, names, fit, job.VisibleSheets, Excel);
+            return ReadLayout(output, label, names, fit, job.VisibleSheets, Excel, job.WorkbookSheetCount);
         }
         catch
         {

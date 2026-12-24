@@ -434,7 +434,7 @@ public partial class Desk
         EndWork();
         LockQueue(false);
         ReviewOffice(folder, Capture);
-        ReviewWatcher();
+        ReviewWatcher(Path.Combine(folder, "invoice.pdf"));
         ReviewWorkbook(Capture, folder);
         SwitchMode(false);
         if (docs.Any(d => d.File != null)) throw new InvalidOperationException("Isolated demo queue");

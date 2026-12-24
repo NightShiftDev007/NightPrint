@@ -199,7 +199,7 @@ public partial class Desk
         if (live && d.IsPagePreview)
         {
             var scan = Tool("\uE9D9", d.Scan == null ? "版面体检" : LayoutSummary(d), () => InspectLayout(d),
-                d.Scan == null ? "Sub" : d.Scan.HasOverflow || d.SourceLayout?.Found == true ? "Orange" : "Green");
+                d.Scan?.Scanned != true ? "Sub" : SourceWarning(d) ? "Orange" : "Green");
             ViewButtons.Children.Add(scan);
         }
         else ViewButtons.Children.Add(Divider());

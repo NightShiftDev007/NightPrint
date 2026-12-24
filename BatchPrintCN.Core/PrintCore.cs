@@ -193,6 +193,7 @@ namespace BatchPrintCN
         public int RotationDegrees { get; set; }
         public string[] WorksheetNames { get; set; }
         public string[] VisibleSheets { get; internal set; }
+        public int WorkbookSheetCount { get; internal set; }
         public int WorksheetFit { get; set; }
         public string DisplayName { get; set; }   // 打印队列/日志显示名；为 null 时回退 Name
         /// <summary>F5（V4.4）：该文件自己的参数覆盖（null = 全跟随全局）。份数/页码仍走 Copies/RangeText 两列，
@@ -665,6 +666,8 @@ namespace BatchPrintCN
                     {
                         string metadata = stdout.Result.Split('\n').FirstOrDefault(line => line.StartsWith("SHEETS=", StringComparison.Ordinal));
                         if (metadata != null) job.VisibleSheets = System.Text.Json.JsonSerializer.Deserialize<string[]>(metadata.Substring(7));
+                        var total = stdout.Result.Split('\n').FirstOrDefault(line => line.StartsWith("SHEETCOUNT=", StringComparison.Ordinal));
+                        if (total != null && int.TryParse(total.Substring(11), out int count)) job.WorkbookSheetCount = count;
                     }
                     log("转换子进程退出码：" + p.ExitCode);
                     if (p.ExitCode != 0)

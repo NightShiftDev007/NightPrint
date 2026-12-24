@@ -1,6 +1,7 @@
 <Window x:Class="NightPrint.Desk" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
-    Title="夜印 NightPrint" Width="1360" Height="856" MinWidth="1000" MinHeight="650"
+    Title="夜印 NightPrint" Icon="/NightPrint;component/Assets/NightPrint.png"
+    Width="1360" Height="856" MinWidth="1000" MinHeight="650"
     WindowStartupLocation="CenterScreen" FontFamily="Segoe UI, Microsoft YaHei UI" FontSize="14"
     TextOptions.TextFormattingMode="Display" UseLayoutRounding="True"
     Background="{DynamicResource Base}" Foreground="{DynamicResource Ink}">
@@ -59,17 +60,8 @@
           <ColumnDefinition Width="Auto" MinWidth="498"/><ColumnDefinition/><ColumnDefinition Width="Auto"/>
         </Grid.ColumnDefinitions>
         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-          <Viewbox Width="30" Height="30">
-            <Canvas Width="32" Height="32">
-              <Path Data="M1,22 L16,29 L31,22 L31,25 L16,32 L1,25Z" Fill="#3486FA"/>
-              <Path Data="M1,15 L16,22 L31,15 L31,19 L16,26 L1,19Z" Fill="#29B1FF"/>
-              <Path Data="M1,8 L16,1 L31,8 L31,12 L16,19 L1,12Z">
-                <Path.Fill><LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
-                  <GradientStop Color="#72F5FF"/><GradientStop Color="#2597FF" Offset="1"/>
-                </LinearGradientBrush></Path.Fill>
-              </Path>
-            </Canvas>
-          </Viewbox>
+          <Image Width="30" Height="30" Source="/NightPrint;component/Assets/NightPrint.png"
+                 RenderOptions.BitmapScalingMode="HighQuality" AutomationProperties.Name="夜印 NightPrint"/>
           <TextBlock Text="NightPrint" Margin="8,0,12,0" FontSize="17" Style="{StaticResource H}"/>
           <Border Background="{DynamicResource Line}" Width="1" Height="20" Margin="0,0,14,0"/>
           <StackPanel x:Name="Tabs" Orientation="Horizontal" WindowChrome.IsHitTestVisibleInChrome="True"/>

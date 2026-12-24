@@ -308,6 +308,7 @@ namespace BatchPrintCN
                 bool busy = Busy != null && Busy();
                 foreach (State st in States.Values)
                 {
+                    int start = toFire.Count;
                     for (int i = st.Pending.Count - 1; i >= 0; i--)
                     {
                         Cand c = st.Pending[i];
@@ -325,10 +326,12 @@ namespace BatchPrintCN
                         if (IsAlreadyHandled(c.Path)) { st.Pending.RemoveAt(i); continue; }
                         if (!WatchRules.InWindow(Now(), st.Rule.AllDay, st.Rule.StartTime, st.Rule.EndTime))
                         { windowSkips.Add(st.Rule.Id + "|" + c.Path); st.Pending.RemoveAt(i); continue; }
-                        if (busy || (HostCompletesMoves && toFire.Count != 0)) break;                                                     // 主窗在打印：这一条留到下一拍
+                        if (busy) break;
                         st.Pending.RemoveAt(i);
                         toFire.Add((st, c.Path, size + "@" + SafeWriteUtc(c.Path).Ticks));
                     }
+                    // The desktop host collects all ready files into one prompt in arrival order.
+                    if (HostCompletesMoves) toFire.Reverse(start, toFire.Count - start);
                 }
                 foreach (string s in windowSkips) { State st = StateOf(s.Split('|')[0]); if (st != null) st.Stats.SkippedWindow++; }
                 foreach (string s in typeSkips) { State st = StateOf(s.Split('|')[0]); if (st != null) st.Stats.SkippedType++; }
@@ -338,6 +341,8 @@ namespace BatchPrintCN
             foreach (var item in toFire)
             {
                 var st = item.State;
+                // Overlapping rules may have passed the initial check in the same tick.
+                lock (Sync) if (IsAlreadyHandled(item.Path)) continue;
                 bool accepted = RaiseFire(st.Rule, item.Path);
                 lock (Sync)
                 {

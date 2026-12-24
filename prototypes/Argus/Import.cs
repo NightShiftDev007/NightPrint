@@ -106,7 +106,9 @@ public partial class Desk
         finally { slots?.Release(); }
     }
 
-    async void Import(string[] paths)
+    async void Import(string[] paths) => await ImportFiles(paths);
+
+    async Task ImportFiles(string[] paths, IReadOnlyDictionary<string, WatchPick> watched = null)
     {
         if (busy || paths.Length == 0) return;
         if (paths.Length == 1 && paths[0].EndsWith(".printpile",StringComparison.OrdinalIgnoreCase)) { AskLoad(paths[0]); return; }
@@ -153,12 +155,12 @@ public partial class Desk
                     if (stop.IsCancellationRequested) break;
                     try
                     {
-                        foreach (var file in ExpandFiles(path, stop.Token))
+                        foreach (var file in watched == null ? ExpandFiles(path, stop.Token) : new[] { path })
                         {
                             if (stop.IsCancellationRequested) break;
                             string name = Path.GetFileName(file);
                             if (name.StartsWith("~$", StringComparison.Ordinal) || !known.Add(file)) { skipped++; continue; }
-                            batch.Add(new Document(name, 0) { File = file, State = "等待" });
+                            batch.Add(new Document(name, 0) { File = file, State = "等待", Enabled = watched?[file].Included ?? true });
                         }
                     }
                     catch (Exception ex) { errors.Add(ex.Message); }
@@ -183,7 +185,7 @@ public partial class Desk
                 for (int i = 0; i < workers; i++) work.Add(ProcessLane(queue, group.Key));
             }
             await Task.WhenAll(work);
-            if (!stop.IsCancellationRequested)
+            if (!stop.IsCancellationRequested && watched == null)
             {
                 try { await ApplyMatches(docs.Skip(start).Where(d => d.Count > 0), false); }
                 catch (Exception ex) { errors.Add("自动规则未应用  " + ex.Message); }
@@ -219,7 +221,23 @@ public partial class Desk
                 Document ready = null;
                 try
                 {
-                    try { ready = await PrepareImport(entry.File, kind, local, worksheetFit, stop.Token); }
+                    var pick = watched?[entry.File];
+                    int fit = pick?.File.Options?.WorksheetFit ?? worksheetFit;
+                    if (pick != null)
+                    {
+                        var source = new FileInfo(entry.File);
+                        if (!source.Exists || pick.File.Stamp != (source.Length, source.LastWriteTimeUtc.Ticks))
+                            throw new IOException(Local("等待期间文件已改变，已停止打印。"));
+                    }
+                    // Transfer the counted layout to the queue, including its selected
+                    // worksheets. Opening before the count finishes uses normal import.
+                    if (pick?.Pages > 0 && pick.File.Prepared != null)
+                    {
+                        ready = pick.File.Prepared;
+                        pick.File.Prepared = null;
+                        ready.RequireUnchanged();
+                    }
+                    else try { ready = await PrepareImport(entry.File, kind, local, fit, stop.Token); }
                     catch (PdfPasswordRequiredException) when (local && !stop.IsCancellationRequested)
                     {
                         await unlock.WaitAsync(stop.Token);
@@ -232,10 +250,22 @@ public partial class Desk
                         }
                         finally { unlock.Release(); }
                     }
+                    if (pick != null)
+                    {
+                        if (pick.File.Stamp != (ready.SourceLength, ready.SourceTicks))
+                            throw new IOException(Local("等待期间文件已改变，已停止打印。"));
+                        if (pick.Sheets.Length > 0 && ready.SelectedSheets?.SequenceEqual(pick.Sheets) != true)
+                            ready.ApplyLayout(await ready.RequestLayout(pick.Sheets, fit, ready.ActiveLayout.Quick));
+                        ready.Enabled = pick.Included;
+                        if (pick.File.Options != null && (pick.File.Rule.CustomOptions != null || !string.IsNullOrWhiteSpace(pick.File.Rule.TemplateName)))
+                            ready.Overrides = WatchRules.TemplateToOverride(pick.File.Options);
+                    }
                 }
-                catch (OperationCanceledException) when (stop.IsCancellationRequested) { return; }
+                catch (OperationCanceledException) when (stop.IsCancellationRequested) { ready?.ReleasePreview(); return; }
                 catch (Exception ex)
                 {
+                    ready?.ReleasePreview();
+                    ready = null;
                     entry.State = "失败";
                     entry.Error = ex.Message;
                     statusLabels.Remove(entry);

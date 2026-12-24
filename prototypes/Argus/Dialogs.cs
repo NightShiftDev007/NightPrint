@@ -130,6 +130,8 @@ public partial class Desk
 
     void HidePages()
     {
+        foreach (var layer in sourceEdgeLayers) layer.Visibility = Visibility.Collapsed;
+        sourceEdgeLayers.Clear();
         pageDraftChanged = false;
         applyPageDraft = null;
         Thumbnails.Child = null;
@@ -269,7 +271,7 @@ public partial class Desk
                 button.Padding = new Thickness(3, 9, 3, 7);
                 block.Children.Add(new Viewbox { Height = 112, MaxWidth = 100, Margin = new Thickness(0, 0, 0, 8), Child = PageVisual(d, k, true) });
                 var caption = Line(check, T(d.Label(k), 12));
-                var issue = d.Scan?.Pages.FirstOrDefault(p => p.Index == k);
+                var issue = d.Scan?.Pages.FirstOrDefault(p => p.Index == k && p.Kind == BatchPrintCN.PageOverflowKind.BeyondPage);
                 if (issue != null)
                 {
                     caption.Children.Add(I("\uE7BA", 12, "Orange"));

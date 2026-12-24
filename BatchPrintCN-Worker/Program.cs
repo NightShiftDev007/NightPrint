@@ -71,7 +71,8 @@ namespace BatchPrintCN
                     engineName = OfficeExport.ProbeEngineToken(kind);
                     err = kind == "excel" && (sheets != null || ext == ".xls" || ext == ".ods")
                         ? OfficeExport.ExportExcel(input, output, sheets == null ? null : System.Text.Json.JsonSerializer.Deserialize<string[]>(sheets), fit,
-                            names => Console.Out.WriteLine("SHEETS=" + System.Text.Json.JsonSerializer.Serialize(names)))
+                            names => Console.Out.WriteLine("SHEETS=" + System.Text.Json.JsonSerializer.Serialize(names)),
+                            count => Console.Out.WriteLine("SHEETCOUNT=" + count))
                         : OfficeExport.Export(input, output, kind);
                 }
                 // 45 号·改2：把"实际用了哪家"回报给主程序（一行机器可读输出，主程序读进作业摘要行；

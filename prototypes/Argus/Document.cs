@@ -31,6 +31,7 @@ internal sealed partial class Document
     public bool Picture => Ext is ".png" or ".jpg" or ".jpeg" or ".bmp" or ".tif" or ".tiff" or ".gif" or ".jpe" or ".jfif" or ".webp" or ".emf" or ".wmf";
     public bool Placeholder => File != null && !Picture && !IsPagePreview;
     public string[] Sheets;
+    public int WorkbookSheetCount { get; private set; }
     public int Count, Page, Copies = 1, Rotation, Fit;
     public bool Enabled = true;
     public HashSet<int> Skipped = new();
@@ -97,8 +98,9 @@ internal sealed partial class Document
             {
                 DtdProcessing = DtdProcessing.Prohibit, MaxCharactersInDocument = 4_000_000
             });
-            d.Sheets = XDocument.Load(reader).Descendants()
-                .Where(e => e.Name.LocalName == "sheet" && ((string)e.Attribute("state") ?? "visible") == "visible")
+            var sheets = XDocument.Load(reader).Descendants().Where(e => e.Name.LocalName == "sheet").ToArray();
+            d.WorkbookSheetCount = sheets.Length;
+            d.Sheets = sheets.Where(e => ((string)e.Attribute("state") ?? "visible") == "visible")
                 .Select(e => (string)e.Attribute("name")).Where(s => !string.IsNullOrEmpty(s)).ToArray();
             d.Count = d.Sheets.Length;
         }

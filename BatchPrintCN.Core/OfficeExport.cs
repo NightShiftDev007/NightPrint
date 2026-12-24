@@ -156,7 +156,7 @@ namespace BatchPrintCN
 
         public static string ExportExcel(string input, string output) => ExportExcel(input, output, null, 0);
 
-        public static string ExportExcel(string input, string output, string[] names, int fit, Action<string[]> visibleSheets = null)
+        public static string ExportExcel(string input, string output, string[] names, int fit, Action<string[]> visibleSheets = null, Action<int> sheetCount = null)
         {
             return ExportWithCom(new ComRecipe
             {
@@ -170,8 +170,8 @@ namespace BatchPrintCN
                 Export = (doc, outPath) =>
                 {
                     // Changes live only in the read-only workbook, which is closed without saving.
-                    if (names != null || fit != 0 || visibleSheets != null)
-                          ConfigureWorksheets(doc, names, fit, visibleSheets);
+                    if (names != null || fit != 0 || visibleSheets != null || sheetCount != null)
+                          ConfigureWorksheets(doc, names, fit, visibleSheets, sheetCount);
                     try { doc.ExportAsFixedFormat(0, outPath); }    // xlTypePDF = 0
                     catch { doc.SaveAs(outPath, 57); }              // xlTypePDF = 57（SaveAs 变体）
                 },
@@ -179,7 +179,7 @@ namespace BatchPrintCN
             }, input, output);
         }
 
-        private static void ConfigureWorksheets(dynamic workbook, string[] names, int fit, Action<string[]> visibleSheets)
+        private static void ConfigureWorksheets(dynamic workbook, string[] names, int fit, Action<string[]> visibleSheets, Action<int> sheetCount)
         {
             if (fit < 0 || fit > 3) throw new ArgumentOutOfRangeException(nameof(fit));
             var selected = names == null ? null : new System.Collections.Generic.HashSet<string>(names, StringComparer.OrdinalIgnoreCase);
@@ -189,6 +189,7 @@ namespace BatchPrintCN
             try
             {
                 int count = sheets.Count;
+                sheetCount?.Invoke(count);
                 for (int i = 1; i <= count; i++)
                 {
                     dynamic sheet = sheets[i];

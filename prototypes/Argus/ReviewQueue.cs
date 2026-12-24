@@ -36,6 +36,7 @@ public partial class Desk
             ReviewStudio(folder,capture,Wait);
             ReviewNativePdf(folder,capture,Wait);
             ReviewSetup(folder,capture,Wait);
+            ReviewPrintArea(folder,capture);
             ClearJournal();
             var sequence = docs.ToArray();
             var first = docs[0];

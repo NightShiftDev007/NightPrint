@@ -3,19 +3,22 @@
     <TargetFramework>net8.0-windows</TargetFramework>
     <UseWPF>true</UseWPF>
     <OutputType>WinExe</OutputType>
-    <Version>1.0.2</Version>
-    <AssemblyVersion>1.0.2.0</AssemblyVersion>
-    <FileVersion>1.0.2.0</FileVersion>
+    <Version>1.0.3</Version>
+    <AssemblyVersion>1.0.3.0</AssemblyVersion>
+    <FileVersion>1.0.3.0</FileVersion>
     <Product>夜印 NightPrint</Product>
     <Company>NightShiftDev007</Company>
     <Description>基于 PrintPile 二次开发的批量打印工具，界面灵感来自 Argus。</Description>
-    <ApplicationIcon>..\..\BatchPrintCN-WPF\app.ico</ApplicationIcon>
+    <ApplicationIcon>Assets\NightPrint.ico</ApplicationIcon>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\BatchPrintCN.Core\BatchPrintCN.Core.csproj" />
     <ProjectReference Include="..\..\BatchPrintCN-Worker\BatchPrintCN-Worker.csproj" />
     <ProjectReference Include="..\..\BatchPrintCN-WPF\BatchPrintCN-WPF.csproj" />
     <PackageReference Include="WPF-UI" Version="4.3.0" />
+    <Resource Include="Assets\NightPrint.png" />
+    <Resource Include="Assets\NightPrint-small.png" />
+    <Content Include="Assets\NightPrint.ico" TargetPath="NightPrint.ico" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="PDFsharp-LICENSE.txt" CopyToOutputDirectory="PreserveNewest" />
     <PackageReference Include="Tesseract" Version="5.2.0" GeneratePathProperty="true" ExcludeAssets="build" />
     <Content Include="$(PkgTesseract)\x64\*.dll" Link="x64\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
@@ -27,6 +30,7 @@
   <Target Name="ExcludeOtherAppHost" AfterTargets="ComputeFilesToPublish">
     <ItemGroup>
       <ResolvedFileToPublish Remove="@(ResolvedFileToPublish)" Condition="'%(ResolvedFileToPublish.RelativePath)' == 'PrintPile.exe' Or '%(ResolvedFileToPublish.RelativePath)' == 'PrintPile.deps.json' Or '%(ResolvedFileToPublish.RelativePath)' == 'PrintPile.runtimeconfig.json'" />
+      <ResolvedFileToPublish Remove="@(ResolvedFileToPublish)" Condition="'%(ResolvedFileToPublish.RelativePath)' == 'app.ico'" />
     </ItemGroup>
   </Target>
 </Project>

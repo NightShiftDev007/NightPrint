@@ -67,6 +67,10 @@ public partial class Desk
             {
                 if (watched.Fit != 3 || watched.Count != 2 || watched.ToJob(options).PageIndexes.Length != 2)
                     throw new InvalidOperationException("Automatic workbook layout");
+                var context = System.Threading.SynchronizationContext.Current;
+                System.Threading.SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext(Dispatcher));
+                try { ReviewWatchNotice(source, reports, watched.PrintablePath, counts[0]); }
+                finally { System.Threading.SynchronizationContext.SetSynchronizationContext(context); }
                 timings += $"custom rule: {watched.Count} pages for two worksheets\n";
             }
             finally { watched.ReleasePreview(); }
@@ -120,6 +124,37 @@ public partial class Desk
             System.Threading.SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext(Dispatcher));
             var photo = Path.Combine(reports, "light.png");
             int start = docs.Count;
+            var previousDocs = docs.ToArray();
+            int priorHistory = history.Count;
+            var watchRule = WatchRule.New(folder.FullName);
+            watchRule.Printer = "Offline";
+            watchRule.CustomOptions = options;
+            Navigate(Section.Watch);
+            QueueWatched(watchRule, source);
+            QueueWatched(watchRule, photo);
+            PumpUntil(() => watchBatch?.Notice != null);
+            var notice = watchBatch.Notice;
+            var oldDevice = deviceName;
+            notice.ChoosePrinter("办公室打印机");
+            var selectedSheet = notice.rows[0].Sheets[1];
+            selectedSheet.IsChecked = true;
+            selectedSheet.RaiseEvent(new RoutedEventArgs(CheckBox.ClickEvent));
+            PumpUntil(() => notice.rows[0].Pages.HasValue);
+            if (notice.rows[0].Pages != 1 || notice.rows[1].Pages != 1) throw new InvalidOperationException("Watched sheet and image counts");
+            var counted = notice.rows[0].File.Prepared;
+            notice.rows[1].Include.IsChecked = false;
+            notice.rows[1].Include.RaiseEvent(new RoutedEventArgs(CheckBox.ClickEvent));
+            notice.open.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            PumpUntil(() => watchBatch == null);
+            if (deviceName != "办公室打印机" || watchRule.Printer != "Offline" || section != Section.Print ||
+                docs.Count != start + 2 || !docs.Take(start).SequenceEqual(previousDocs) ||
+                docs[start] != counted || docs[start].SelectedSheets?.Single() != "明细" || docs[start].Fit != 3 || docs[start].Count != 1 ||
+                !docs[start].Included || docs[start + 1].File != photo || docs[start + 1].Included || history.Count != priorHistory)
+                throw new InvalidOperationException("Watch batch transfer must preserve selections without submitting");
+            capture("watch-open-queue", 1360, 856);
+            deviceName = oldDevice;
+            Travel(false);
+            if (!docs.SequenceEqual(previousDocs)) throw new InvalidOperationException("Undo watch transfer");
             // Hold the XLSX workers. All rows must be visible and the later image
             // must finish even if the first four files are all blocked workbooks.
             var copies = Enumerable.Range(1, 3).Select(i => Path.Combine(folder.FullName, $"明细-{i}.xlsx")).ToArray();

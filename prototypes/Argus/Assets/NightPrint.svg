@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="512" height="512">
+  <title>夜印 NightPrint</title>
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2=".88" y2=".98">
+      <stop stop-color="#394fc6"/>
+      <stop offset=".56" stop-color="#232888"/>
+      <stop offset="1" stop-color="#15194e"/>
+    </linearGradient>
+    <linearGradient id="shell" x1=".02" y1="0" x2=".76" y2="1">
+      <stop stop-color="#61ecff"/>
+      <stop offset=".35" stop-color="#18bcff"/>
+      <stop offset=".74" stop-color="#1675fb"/>
+      <stop offset="1" stop-color="#2449cd"/>
+    </linearGradient>
+    <linearGradient id="edge" x1="0" y1="0" x2="0" y2="1">
+      <stop stop-color="#49c4ff"/>
+      <stop offset="1" stop-color="#2046cb"/>
+    </linearGradient>
+    <linearGradient id="paper" x1="0" y1="0" x2=".18" y2="1">
+      <stop stop-color="#9ecbff"/>
+      <stop offset=".35" stop-color="#e2f3ff"/>
+      <stop offset=".82" stop-color="#fff"/>
+      <stop offset="1" stop-color="#cdedff"/>
+    </linearGradient>
+    <linearGradient id="moon" x1=".3" y1="0" x2=".6" y2="1">
+      <stop stop-color="#ffffff"/>
+      <stop offset="1" stop-color="#a6f5ff"/>
+    </linearGradient>
+  </defs>
+
+  <!-- A twilight sheet sliding into the printer. -->
+  <rect x="22" y="3" width="84" height="77" rx="15" fill="url(#sky)" stroke="#4666da" stroke-width="2"/>
+  <path d="M23 35V18Q23 4 37 4H91Q105 4 105 18V35" fill="none" stroke="#98c7ff" stroke-opacity=".38" stroke-width="1.8"/>
+  <path d="M55.5 10.5C42 13.2 35.5 27.1 41 38.3C47.3 51.3 65.2 54.1 75.5 42.4Q77.8 39.7 74.2 40C57.5 41.2 48 25.4 56.8 12.9Q58.6 10 55.5 10.5Z" fill="url(#moon)"/>
+  <path d="M78 11Q78.9 9 79.6 11C82 19.1 83.6 20.5 91.5 22.9Q93.5 23.7 91.5 24.5C83.6 26.9 82 28.5 79.6 36.4Q78.8 38.4 78 36.4C75.6 28.5 74 26.9 66.1 24.5Q64.1 23.7 66.1 22.9C74 20.5 75.6 19.1 78 11Z" fill="#ffe17d"/>
+
+  <!-- Casing and recessed paper exit. -->
+  <rect x="3" y="57" width="122" height="51" rx="16" fill="#1635ad"/>
+  <rect x="3" y="54" width="122" height="50" rx="16" fill="url(#shell)"/>
+  <path d="M4 69A15 15 0 0 1 19 55H109A15 15 0 0 1 124 69" fill="none" stroke="#b8ffff" stroke-width="2" stroke-opacity=".56"/>
+  <path d="M3 82V70A16 16 0 0 1 19 54H109A16 16 0 0 1 125 70V76Q69 59 3 82Z" fill="#ffffff" opacity=".08"/>
+  <circle cx="109" cy="68" r="4" fill="#b4fff0"/>
+  <rect x="16" y="76" width="96" height="19" rx="9.5" fill="#1252bb" opacity=".65"/>
+  <rect x="17" y="75" width="94" height="17" rx="8.5" fill="#101c56"/>
+
+  <!-- Outgoing page, with a gently curled trailing edge. -->
+  <path d="M31 83H98V93C98 106 95 115 88 121Q85 124 79 124H23Q18 124 21 120C28 111 31 103 31 92Z" fill="url(#paper)" stroke="url(#edge)" stroke-width="2.5" stroke-linejoin="round"/>
+  <path d="M45 97H84M43 108H70" fill="none" stroke="#2668de" stroke-width="4.8" stroke-linecap="round"/>
+</svg>

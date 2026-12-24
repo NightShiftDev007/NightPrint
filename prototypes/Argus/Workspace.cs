@@ -49,6 +49,7 @@ public partial class Desk
 
     void StopServices()
     {
+        CancelWatchNotice();
         aiListener?.Cancel();
         WatchEngine.Stop();
         WatchEngine.Fire = null;
@@ -60,10 +61,20 @@ public partial class Desk
     const string ProjectUrl = "https://github.com/NightShiftDev007/NightPrint";
     static string EditionVersion => typeof(Desk).Assembly.GetName().Version.ToString(3);
 
+    Image BrandMark(double size)
+    {
+        var source = size <= 24
+            ? new System.Windows.Media.Imaging.BitmapImage(new Uri("pack://application:,,,/NightPrint;component/Assets/NightPrint-small.png"))
+            : Icon;
+        var mark = new Image { Source = source, Width = size, Height = size };
+        System.Windows.Media.RenderOptions.SetBitmapScalingMode(mark, System.Windows.Media.BitmapScalingMode.HighQuality);
+        return mark;
+    }
+
     void RenderAbout()
     {
         var page = PageLayout("夜印 NightPrint", "v" + EditionVersion + "   ·   Windows x64   ·   GNU GPLv3",
-            ActionButton("返回", BackFromTool, "\uE72B"));
+            ActionButton("返回", BackFromTool, "\uE72B"), BrandMark(52));
         var panel = new StackPanel { Margin = new Thickness(24) };
         panel.Children.Add(T("项目来源", 18, "Ink", true));
         panel.Children.Add(T("基于 PrintPile 二次开发，界面设计灵感来自 Argus。", 15));

@@ -38,6 +38,10 @@ pwsh -File packaging/build.ps1
 
 脚本生成包含 .NET 8 运行时的 win-x64 安装包，核对依赖、OCR 文件和简体中文安装文案，输出 `artifacts/NightPrint-<版本>-win-x64-Setup.exe` 及 `artifacts/SHA256SUMS.txt`。指定 `-ChineseLanguage` 时也会校验文件哈希。请勿提交构建产物和个人数据。
 
+### 更新应用图标
+
+夜印的[标准图标](prototypes/Argus/Assets/NightPrint.svg)和[小尺寸图标](prototypes/Argus/Assets/NightPrint-small.svg)保存在 `prototypes/Argus/Assets`。修改矢量稿后，在可加载 `sharp` 的 Node.js 环境运行 `node packaging/icons.cjs`，同步提交生成的两个 PNG 和多尺寸 ICO。常规构建直接使用仓库中的图标，无需安装 Node.js。
+
 ## 提交变更
 
 1. Fork 后从 `main` 新建分支。保持现有 C# 和 XAML 风格，避免无关格式化。

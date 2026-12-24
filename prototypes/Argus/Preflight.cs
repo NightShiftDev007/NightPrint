@@ -37,13 +37,14 @@ public partial class Desk
     }
 
     static List<Issue> ScanJobs((Document Doc, PrintOptions Options)[] plan, string printerName, bool actual,
-        int level, int paperCount, CancellationToken token)
+        int level, int paperCount, CancellationToken token, double offsetX = 0, double offsetY = 0)
     {
         var issues = new List<Issue>();
         var known = new Dictionary<string, string>();
         var duplicateSizes = plan.Where(p => p.Doc.File != null).GroupBy(p => p.Doc.SourceLength)
             .Where(g => g.Count() > 1).Select(g => g.Key).ToHashSet();
         var devices = new Dictionary<(DuplexMode, ColorMode, System.Drawing.Printing.PaperKind),string>();
+        var areas = new Dictionary<(System.Drawing.Printing.PaperKind, string, ColorMode, double, double), Rect?>();
         if (paperCount >= 200) issues.Add(new(null,$"预计用纸 {paperCount} 张，请核对打印份数。"));
         foreach (var (d,o) in plan)
         {
@@ -90,6 +91,26 @@ public partial class Desk
                 var white = new List<int>();
                 var margins = new List<int>();
                 var overflow = new List<int>();
+                var clipped = new List<int>();
+                var slots = new Dictionary<int,(Rect Cell,Rect Printable)>();
+                if (!FitsPrintableArea(o) && PageTotal(d,o) > 0)
+                {
+                    var selected = Enumerable.Range(0,d.Count).Where(p => !d.Skipped.Contains(p)).ToArray();
+                    var order = new SheetOrder(PrintPlan.PageSequence(d.Count,null,selected,o),o.Booklet ? 2 : o.PagesPerSheet);
+                    var run = new RunPlan(d,o,order,1);
+                    for (int side = 0; side < order.Sides; side++)
+                    {
+                        token.ThrowIfCancellationRequested();
+                        var face = StandardFace(new Side(run,1,side));
+                        var key = (o.Paper,o.PaperSourceName,o.Color,face.Width,face.Height);
+                        if (!areas.TryGetValue(key,out var area))
+                            areas[key] = area = actual ? DeviceBounds(printerName,o,face.Width,face.Height) : null;
+                        var printable = area ?? new Rect(0,0,face.Width,face.Height);
+                        printable.Offset(-offsetX,-offsetY);
+                        foreach (var cell in face.Cells)
+                            if (cell.Source.Page >= 0) slots[cell.Source.Page] = (cell.Bounds,printable);
+                    }
+                }
 
                 for (int i = 0; i < d.Count; i++)
                 {
@@ -101,12 +122,16 @@ public partial class Desk
                     if (image == null) throw new IOException($"无法渲染第 {i+1} 页");
                     landscape |= image.Width > image.Height;
                     portrait |= image.Width <= image.Height;
-                    if (d.Scan?.Pages.Any(x => x.Index == i) == true) overflow.Add(i+1);
+                    if (d.Scan?.Pages.Any(x => x.Index == i && x.Kind == PageOverflowKind.BeyondPage) == true) overflow.Add(i+1);
+                    else if (slots.TryGetValue(i,out var slot) && InkOutside(image,slot.Cell,slot.Printable,o,d.Angle(o)))
+                        clipped.Add(i+1);
                     var kind = BlankType(image,level);
                     if (kind == "疑似空白") white.Add(i);
                     else if (kind != null) margins.Add(i);
                 }
-                if (overflow.Count > 0) issues.Add(new(d,"贴边或超界  ·  第 " + RangeVerdict.PageList(overflow,",",10) + " 页"));
+                if (overflow.Count > 0) issues.Add(new(d,"原稿内容超出页面边界，请核对第 " + RangeVerdict.PageList(overflow,",",10) + " 页"));
+                if (clipped.Count > 0) issues.Add(new(d,"第 " + RangeVerdict.PageList(clipped,",",10) +
+                    " 页按当前比例打印可能被裁切，建议选择「缩放到合适页面」。"));
                 if (landscape && portrait) issues.Add(new(d,"横向和纵向页面混排，请确认纸张方向。"));
                 void Report(string title, List<int> list)
                 {
@@ -136,7 +161,9 @@ public partial class Desk
         Finish("取消检查",stop.Cancel);
         try
         {
-            var issues = await Task.Run(() => ScanJobs(plan,deviceName,live,sensitivity,sheets,stop.Token));
+            var profile = deviceName == null ? null : Profile(deviceName);
+            var issues = await Task.Run(() => ScanJobs(plan,deviceName,live,sensitivity,sheets,stop.Token,
+                profile?.X ?? 0,profile?.Y ?? 0));
             EndWork();
             RefreshAll();
             if (stop.IsCancellationRequested) return;
@@ -158,9 +185,9 @@ public partial class Desk
     {
         OpenDialog("打印检查", 660);
         int errors = issues.Count(i => i.Error);
-        int passed = chosen.Count(d => !issues.Any(i => i.Doc == d));
-        var summary = T($"{chosen.Count} 个文件    {passed} 个通过    {issues.Count-errors} 条提醒    {errors} 项错误",16,issues.Count>0?"Orange":"Green",true);
+        var summary = T($"已检查 {chosen.Count} 个文件    {issues.Count-errors} 条提醒    {errors} 项错误",16,issues.Count>0?"Orange":"Green",true);
         ContentStack.Children.Add(summary);
+        if (errors == 0 && issues.Count > 0) Note("提醒不影响提交，核对后可以继续打印。");
         NoteHiddenSelections(chosen);
         if (live && deviceName == null) Note("未选择打印机，尚未检查设备能力。");
         else if (!live) Note("演示模式不检查真实设备。内置示例仅核对打印参数。");

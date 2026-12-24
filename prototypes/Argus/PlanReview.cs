@@ -56,7 +56,7 @@ public partial class Desk
                     Add("工作表   " + string.Join("、", d.Sheets.Where((_, i) => !d.Skipped.Contains(i))), "Sub");
                 else if (d.SelectedSheets != null) Add("工作表   " + string.Join("、", d.SelectedSheets), "Sub");
                 if (d.Fit > 0) Add(fitNames[d.Fit], "Sub");
-                if (d.Scan?.HasOverflow == true) Add(LayoutSummary(d), "Orange");
+                if (SourceWarning(d)) Add(LayoutSummary(d), "Orange");
             }
             var card = Box(box, new Thickness(12, 8, 12, 8), "Stripe");
             card.Margin = new Thickness(0, 0, 0, 8);

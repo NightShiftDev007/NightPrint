@@ -1,12 +1,20 @@
-# 夜印 NightPrint
+# <img src="prototypes/Argus/Assets/NightPrint.png" width="46" align="center" alt=""> 夜印 NightPrint
 
 把 PDF、Office 文档、图片和文本放进同一个队列，按顺序整套打印，或排在同一张纸上。打印前可逐张核对正反面，也能直接导出可搜索的 PDF。
 
-**[下载 v1.0.2 安装包（Windows x64）](https://github.com/NightShiftDev007/NightPrint/releases/download/v1.0.2/NightPrint-1.0.2-win-x64-Setup.exe)** · [最新发布与校验文件](https://github.com/NightShiftDev007/NightPrint/releases/latest) · [图文指南](docs/README.md) · [完整手册](prototypes/Argus/README.md) · [更新日志](CHANGELOG.md)
+**[下载 v1.0.3 安装包（Windows x64）](https://github.com/NightShiftDev007/NightPrint/releases/download/v1.0.3/NightPrint-1.0.3-win-x64-Setup.exe)** · [正式发布与校验文件](https://github.com/NightShiftDev007/NightPrint/releases/tag/v1.0.3) · [图文指南](docs/README.md) · [完整手册](prototypes/Argus/README.md) · [更新日志](CHANGELOG.md)
 
 ![夜印批量打印队列，左侧排列五份文档，右侧预览年度阅读报告](docs/screenshots/nightprint-queue.png)
 
 夜印由 [NightShiftDev007](https://github.com/NightShiftDev007) 基于 [PrintPile](https://github.com/xmmtr/printpile) 二次开发，界面设计灵感来自 **Argus**。文档转换和 OCR 在本机完成。
+
+## v1.0.3 更新
+
+**文件夹监视**将同批文件合并到一个托盘提示，显示每份文件的页数和勾选总页数，整批共用一台打印机。普通文件和单工作表文件默认在 3 秒后打印。移入鼠标或操作提示即可停止倒计时。多工作表文件始终等你选表确认，也可以点「在主窗口打开」继续排版。[查看监视规则与选表流程](docs/settings.md#文件夹监视)
+
+![托盘内取消一份文件并为两份工作簿分别选择工作表](docs/screenshots/nightprint-watch-batch.png)
+
+**打印检查**会区分原稿贴边和输出裁切风险。普通队列的适配模式按驱动报告的可打印范围排版。选择原尺寸或自定义比例时仍会检查可能被裁掉的内容。[了解打印边距](prototypes/Argus/README.md#检查与输出)
 
 ## 安装与第一次打印
 
@@ -34,7 +42,8 @@
 ## 使用前须知
 
 - 安装版默认将数据保存在 `%LOCALAPPDATA%\NightPrint`。在「设置 → 数据与历史」只需选择一个根目录。卸载后个人数据仍保留。
-- 普通右键菜单和接管已有「打印」可分别管理。接管默认关闭，仅支持部分文件类型，文件加入队列后仍需确认。开启文件夹监视规则后，符合条件的新文件可能自动打印。
+- 普通右键菜单和接管已有「打印」可分别管理。接管默认关闭，仅支持部分文件类型，文件加入队列后仍需确认。
+- 升级前请从托盘退出旧版。已有监视规则可能自动打印新文件，升级后请核对监视目录和目标设备。
 - AI 访问默认关闭。开启后同一 Windows 用户下的 MCP 客户端可读取队列和近 30 天的汇总统计，无法通过此接口获取文件名、正文、路径或提交打印。[查看访问范围](docs/settings.md#ai-访问)
 - 部分 Office 文档需要 WPS 或 Microsoft Office。OCR 依赖 x64 Visual C++ 运行库。需保持原数字签名时使用「原件副本」，工具箱排版导出会生成图像版。
 

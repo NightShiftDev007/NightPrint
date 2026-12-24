@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" width="64" height="64">
+  <title>夜印 NightPrint · small</title>
+  <defs>
+    <linearGradient id="night" x1="0" y1="0" x2="1" y2="1">
+      <stop stop-color="#455ae1"/>
+      <stop offset="1" stop-color="#17216d"/>
+    </linearGradient>
+    <linearGradient id="case" x1="0" y1="0" x2=".3" y2="1">
+      <stop stop-color="#50e3ff"/>
+      <stop offset=".55" stop-color="#179eff"/>
+      <stop offset="1" stop-color="#264ce0"/>
+    </linearGradient>
+  </defs>
+  <rect x="2.5" width="11" height="10" rx="2" fill="url(#night)"/>
+  <path d="M7.5 1C3 1.4 3.7 7 7.5 6.4Q8.9 6.25 9.6 5C6.8 5.2 5.9 2.9 7.5 1Z" fill="#edffff"/>
+  <path d="M10 1L10.7 2.3 12.2 3 10.7 3.7 10 5 9.3 3.7 8 3 9.3 2.3Z" fill="#ffe178"/>
+  <rect x=".3" y="7" width="15.4" height="6.5" rx="2.2" fill="url(#case)"/>
+  <rect x="2" y="9" width="12" height="3" rx="1.5" fill="#10184e"/>
+  <path d="M4 10.5H12Q12 14.4 10.8 15.5H3Q4 13.5 4 10.5Z" stroke="#215bd8" stroke-width=".8" stroke-linejoin="round" fill="#fff"/>
+  <path d="M5.5 12.5H10" stroke="#2a68dc" stroke-linecap="round"/>
+</svg>

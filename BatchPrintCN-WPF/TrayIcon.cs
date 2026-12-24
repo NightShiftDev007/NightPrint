@@ -40,6 +40,7 @@ namespace BatchPrintCN
         /// 单槽而不是事件：自检一轮要构造几十个窗口实例，+= 会越攒越多，触发时会给早已废弃的窗口发退出请求；
         /// 谁活着谁赋值（MainWindow 构造期覆盖、OnClosing 里清掉），语义正好是"当前那个主窗口"。</summary>
         public static Action ExitRequested;
+        public static string IconFileName { get; set; } = "app.ico";
 
         /// <summary>图标是否已建好并在位（自检与主窗口都看这个，不猜）。</summary>
         public static bool IsCreated { get { return _icon != null; } }
@@ -178,11 +179,11 @@ namespace BatchPrintCN
 
         private static System.Drawing.Icon LoadIcon()
         {
-            // 复用应用图标 app.ico（随包复制到输出目录）；取不到再退回 exe 关联图标，两者都是同一枚图。
+            // Each desktop host supplies its own multi-size icon.
             try
             {
-                string ico = Path.Combine(AppContext.BaseDirectory, "app.ico");
-                if (File.Exists(ico)) return new System.Drawing.Icon(ico);
+                string ico = Path.Combine(AppContext.BaseDirectory, IconFileName);
+                if (File.Exists(ico)) return new System.Drawing.Icon(ico, System.Windows.Forms.SystemInformation.SmallIconSize);
             }
             catch { }
             return System.Drawing.Icon.ExtractAssociatedIcon(
@@ -232,7 +233,7 @@ namespace BatchPrintCN
         }
 
         /// <summary>自检取用：随包图标文件是否在位。</summary>
-        internal static bool IconFileForTest { get { return File.Exists(Path.Combine(AppContext.BaseDirectory, "app.ico")); } }
+        internal static bool IconFileForTest { get { return File.Exists(Path.Combine(AppContext.BaseDirectory, IconFileName)); } }
 
         private static string L(string key)
         {

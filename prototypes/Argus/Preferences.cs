@@ -40,6 +40,7 @@ public partial class Desk
 
     void LoadPreferences(bool review)
     {
+        TrayIcon.IconFileName = "NightPrint.ico";
         reviewing = review;
         if (review) return;
         try

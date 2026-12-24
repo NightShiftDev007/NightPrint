@@ -71,6 +71,19 @@ public partial class Desk
         print.PrintPage+=(_,e)=>
         {
             face??=StandardFace(new Side(run,1,index));
+            if (FitsPrintableArea(opt))
+            {
+                Rect? area = null;
+                try { area = PrintableBounds(e.PageSettings.PrintableArea, face.Width, face.Height); }
+                catch (System.ComponentModel.Win32Exception) { /* use the live graphics clip below */ }
+                if (area == null)
+                {
+                    var clip = e.Graphics.VisibleClipBounds;
+                    clip.Offset(e.PageSettings.HardMarginX, e.PageSettings.HardMarginY);
+                    area = PrintableBounds(clip, face.Width, face.Height);
+                }
+                if (area.HasValue) FitQueueFace(face, area.Value, calibration.X, calibration.Y);
+            }
             var bitmap=RenderFace(face,plain,300);
             DrawOnPaper(e,bitmap,face.Width,face.Height,calibration.X,calibration.Y,false);
             face=null;

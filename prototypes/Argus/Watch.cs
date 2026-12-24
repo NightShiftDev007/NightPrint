@@ -18,29 +18,53 @@ public partial class Desk
     Action readRuleDraft;
     string watchNote;
     List<WatchRule> Rules() => reviewing ? new() : WatchRuleStore.Load();
+    const string WatchHint = "单个或多个文件默认 3 秒后打印，操作提示即停止倒计时。多工作表需确认。";
+    WatchBatch watchBatch;
+    bool WatchBlocked() => !live || busy || section == Section.Studio || pageDraftChanged || applyingFit ||
+        Shade.Visibility == Visibility.Visible || (section == Section.Watch && editingRule != null) || picker != null ||
+        localQueue.Any(d => d.State == "未发送" && d.Included);
+
+    void CancelWatchNotice(string ruleId = null)
+    {
+        var batch = watchBatch;
+        if (batch == null) return;
+        if (ruleId != null)
+        {
+            foreach (var item in batch.Items.Where(i => i.Rule.Id == ruleId)) item.Cancelled = true;
+            if (batch.Items.Any(i => !i.Cancelled && !i.Processed))
+            {
+                batch.Notice?.RemoveRule(ruleId);
+                return;
+            }
+        }
+        watchBatch = null;
+        if (batch.Notice?.Decision.IsCompleted == false) batch.Notice.Close();
+    }
 
     void SyncWatch(bool keepActive = false)
     {
         if (reviewing || !preferences.SetupDone) return;
+        var rules = Rules();
+        if (!keepActive || !live) CancelWatchNotice();
         WatchEngine.HostCompletesMoves = true;
-        WatchEngine.Busy = () => !live || busy || section == Section.Studio || pageDraftChanged || applyingFit || Shade.Visibility == Visibility.Visible || (section == Section.Watch && editingRule != null) || picker != null ||
-            localQueue.Any(d => d.State == "未发送" && d.Included);
+        WatchEngine.Busy = () => watchBatch?.Notice?.Decision.IsCompleted == true || WatchBlocked();
         WatchEngine.Fire = (r, path) =>
         {
-            if (!live || busy || section == Section.Studio || applyingFit || !r.Enabled || WatchRules.IsIgnoredPath(r, path) || !FileClassifier.IsSupported(path)) return false;
-            SubmitWatched(r, path);
+            if (WatchBlocked() || !r.Enabled || WatchRules.IsIgnoredPath(r, path) || !FileClassifier.IsSupported(path)) return false;
+            QueueWatched(r, path);
             return true;
         };
-        WatchEngine.Apply(live ? Rules() : Array.Empty<WatchRule>(), keepActive);
+        WatchEngine.Apply(live ? rules : Array.Empty<WatchRule>(), keepActive);
     }
 
-    void SaveRules(List<WatchRule> rules)
+    void SaveRules(List<WatchRule> rules, string changedId)
     {
         if (reviewing || !WatchRuleStore.Save(rules))
         {
             Message("无法保存监视规则", "请检查本机数据目录的写入权限。");
             return;
         }
+        CancelWatchNotice(changedId);
         editingRule = null;
         watchNote = null;
         SyncWatch(keepActive: true);
@@ -59,8 +83,9 @@ public partial class Desk
             DrawSection();
         }
         var action = ActionButton("新建规则", NewRule, "\uE710", true);
-        var page = PageLayout("文件夹监视", watchNote ?? (!live ? "演示模式已暂停监视。切换到本机后，已启用的规则将自动打印新文件。"
-            : $"正在监视 {WatchEngine.TrackedRuleCount} 个文件夹  ·  新文件将按规则自动提交到本机队列"), action);
+        var count = WatchEngine.TrackedRuleCount;
+        var page = PageLayout("文件夹监视", watchNote ?? (preferences.English ? $"Watching {count} folders" : $"正在监视 {count} 个文件夹")
+            + "  ·  " + Local(WatchHint), action);
         var matches = rules.Where(r => (r.Display + " " + r.Folder + " " + r.Printer + " " + r.TemplateName + " " + r.Types)
             .Contains(Query.Text.Trim(), StringComparison.OrdinalIgnoreCase)).ToArray();
         if (matches.Length == 0)
@@ -85,12 +110,12 @@ public partial class Desk
             {
                 if (value && (missing || issue != WatchRules.FolderProblem.None)) { Edit(rule); return; }
                 rule.Enabled = value;
-                SaveRules(rules);
+                SaveRules(rules, rule.Id);
             }), ActionButton("编辑", () => Edit(rule)), Tool("\uE74D", "删除规则", () =>
                 Confirm("删除监视规则", $"移除「{rule.Display}」的规则？文件夹和文件将保留。", () =>
                 {
                     rules.Remove(rule);
-                    SaveRules(rules);
+                    SaveRules(rules, rule.Id);
                 }), "Sub"));
             DockPanel.SetDock(buttons, Dock.Right);
             row.Children.Add(buttons);
@@ -128,7 +153,7 @@ public partial class Desk
                 var recent = WatchEngine.StatsOf(rule.Id);
                 var parts = new List<string>();
                 void Count(string label, int n) { if (n > 0) parts.Add($"{Local(label)} {n}"); }
-                Count("等待中", WatchEngine.PendingCount(rule.Id));
+                Count("等待中", WatchEngine.PendingCount(rule.Id) + (watchBatch?.Items.Count(i => !i.Cancelled && !i.Processed && i.Rule.Id == rule.Id) ?? 0));
                 Count("已触发", recent.Fired);
                 Count("类型不匹配", recent.SkippedType);
                 Count("时段外跳过", recent.SkippedWindow);
@@ -159,7 +184,7 @@ public partial class Desk
         var rules = Rules();
         int index = rules.FindIndex(x => x.Id == rule.Id);
         void Cancel() { editingRule = null; DrawSection(); }
-        var page = PageLayout(index < 0 ? "新建规则" : "编辑规则", "启用后会自动打印新到的文件，无需逐次确认。", ActionButton("返回", Cancel, "\uE72B"));
+        var page = PageLayout(index < 0 ? "新建规则" : "编辑规则", Local(WatchHint), ActionButton("返回", Cancel, "\uE72B"));
         var container = new DockPanel();
         page.Children.Add(container);
         var columns = new Grid();
@@ -221,7 +246,7 @@ public partial class Desk
         }
         var print = new StackPanel();
         var move = new CheckBox { Content = Local("成功提交后移入「已完成」子文件夹"), IsChecked = rule.MoveAfterPrint };
-        var enabled = new CheckBox { Content = Local("启用自动打印"), IsChecked = rule.Enabled };
+        var enabled = new CheckBox { Content = Local("启用监视规则"), IsChecked = rule.Enabled };
         Field("规则名称（可选）", name);
         var location = new DockPanel();
         var browse = ActionButton("浏览", () =>
@@ -345,7 +370,7 @@ public partial class Desk
             if (templates.SelectedItem == null || templates.SelectedItem == missing) { error.Text = Local("模板已移除，请重新选择"); return; }
             ReadDraft();
             if (index < 0) rules.Add(rule); else rules[index] = rule;
-            SaveRules(rules);
+            SaveRules(rules, rule.Id);
         }
 
         // Copy only into the editor's private rule. Watchers keep using saved parameters.
@@ -376,22 +401,258 @@ public partial class Desk
         return PresetOptions(linked);
     }
 
-    async void SubmitWatched(WatchRule rule, string path)
+    static Document ReadWatchedWorkbook(string path, int fit)
     {
-        if (!live || reviewing || busy) return;
-        TaskbarItemInfo = new System.Windows.Shell.TaskbarItemInfo
+        // XLSX exposes its sheet names without converting. Legacy formats need the Office worker.
+        return Path.GetExtension(path).ToLowerInvariant() switch
         {
-            ProgressState = System.Windows.Shell.TaskbarItemProgressState.Indeterminate, Description = Path.GetFileName(path)
+            ".xlsx" => Document.Open(path),
+            ".xls" or ".ods" => Document.Prepare(path, worksheetFit: fit),
+            _ => null
         };
-        busy = true;
-        LayoutRoot.IsEnabled = false;
-        string printerName = string.IsNullOrWhiteSpace(rule.Printer) ? deviceName : rule.Printer;
-        Document doc = null;
+    }
+
+    static Document PrepareWatched(string path, Document workbook, string[] selection, int fit, string engine = "auto")
+    {
+        if (workbook == null) return Document.Prepare(path, worksheetFit: fit);
+        workbook.RequireUnchanged();
+        if (!workbook.Excel) return workbook;
+        if (selection.Length == 0 && (workbook.WorkbookSheetCount != 1 || workbook.Sheets?.Length != 1))
+            throw new InvalidOperationException("请先选择要打印的工作表。");
+        if (workbook.Converted == null || workbook.Fit != fit ||
+            (selection.Length != 0 && workbook.SelectedSheets?.SequenceEqual(selection) != true))
+            workbook.ConvertOffice(selection.Length == 0 ? workbook.Sheets : selection, fit, engine);
+        return workbook;
+    }
+
+    sealed class WatchedFile(WatchRule rule, string path, string printer)
+    {
+        public readonly WatchRule Rule = rule;
+        public readonly string Path = path, Printer = printer;
+        public (long Length, long Ticks) Stamp;
+        public PrintOptions Options;
+        public Document Prepared;
+        public Document Workbook => Prepared?.Excel == true ? Prepared : null;
+        public bool Cancelled, Processed;
+        public string Error;
+        public bool NeedsSheets => Workbook != null && (Workbook.WorkbookSheetCount != 1 || Workbook.Sheets?.Length != 1);
+    }
+
+    sealed record WatchPick(WatchedFile File, string[] Sheets, bool Included, string Printer, int? Pages);
+
+    sealed class WatchBatch
+    {
+        public readonly List<WatchedFile> Items = new();
+        public readonly List<string> Failures = new();
+        public WatchNotice Notice;
+        public WatchPick[] Automatic;
+        public TaskCompletionSource Changed = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    }
+
+    void QueueWatched(WatchRule rule, string path)
+    {
+        var item = new WatchedFile(rule, path, string.IsNullOrWhiteSpace(rule.Printer) ? deviceName : rule.Printer);
+        try
+        {
+            var source = new FileInfo(path);
+            item.Stamp = (source.Length, source.LastWriteTimeUtc.Ticks);
+            item.Options = RuleOptions(rule);
+        }
+        catch (Exception ex) { item.Error = ex.Message; }
+
+        if (watchBatch == null)
+        {
+            watchBatch = new WatchBatch();
+            watchBatch.Items.Add(item);
+            RunWatchBatch(watchBatch);
+        }
+        else
+        {
+            watchBatch.Items.Add(item);
+            // Stop an existing countdown synchronously, before any async workbook inspection.
+            watchBatch.Notice?.Hold();
+            watchBatch.Changed.TrySetResult();
+        }
+    }
+
+    async void RunWatchBatch(WatchBatch batch)
+    {
+        try
+        {
+            int read = 0;
+            do
+            {
+                // Two adjacent watcher ticks often belong to the same Explorer paste.
+                if (read < batch.Items.Count) await Task.Delay(650);
+                if (watchBatch != batch || batch.Notice?.Decision.IsCompleted == true) break;
+                int first = read;
+                while (read < batch.Items.Count)
+                {
+                    var item = batch.Items[read++];
+                    if (item.Cancelled) continue;
+                    if (item.Error == null)
+                    {
+                        try
+                        {
+                            item.Prepared = await Task.Run(() => ReadWatchedWorkbook(item.Path, item.Options.WorksheetFit));
+                            if (watchBatch != batch || batch.Notice?.Decision.IsCompleted == true) return;
+                            if (item.Workbook != null && (item.Workbook.Sheets is not { Length: > 0 } sheets ||
+                                sheets.Any(string.IsNullOrWhiteSpace) || sheets.Distinct(StringComparer.OrdinalIgnoreCase).Count() != sheets.Length))
+                                item.Error = Local("无法确定可打印的工作表，已停止打印。");
+                        }
+                        catch (Exception ex) { item.Error = ex.Message; }
+                    }
+                    if (watchBatch != batch || batch.Notice?.Decision.IsCompleted == true) return;
+                    if (!item.Cancelled && item.Error != null) RecordWatchFailure(item, item.Error);
+                }
+                batch.Changed = new(TaskCreationOptions.RunContinuationsAsynchronously);
+                var added = batch.Items.Skip(first).Where(i => !i.Cancelled).ToArray();
+                if (batch.Notice == null)
+                {
+                    if (added.Length == 0) return;
+                    batch.Notice = new WatchNotice(this, added);
+                    batch.Notice.OrdinaryReady += ready =>
+                    {
+                        batch.Automatic = ready;
+                        batch.Changed.TrySetResult();
+                    };
+                    if (!reviewing) batch.Notice.Show();
+                }
+                else if (read != first) batch.Notice.Append(added);
+                await Task.WhenAny(batch.Notice.Decision, batch.Changed.Task);
+                if (batch.Automatic != null)
+                {
+                    var automatic = batch.Automatic;
+                    batch.Automatic = null;
+                    await SubmitWatchPicks(batch, automatic);
+                }
+            } while (!batch.Notice.Decision.IsCompleted);
+
+            if (watchBatch != batch || batch.Notice == null) return;
+            var picks = await batch.Notice.Decision;
+            if (picks == null)
+            {
+                watchNote = Local("已取消打印");
+                return;
+            }
+            if (batch.Notice.OpenInQueue)
+            {
+                await OpenWatchQueue(batch, picks);
+                return;
+            }
+            await SubmitWatchPicks(batch, picks);
+        }
+        catch (Exception ex)
+        {
+            FileLogger.Write(ex.ToString());
+            if (watchBatch == batch) TrayIcon.ShowBubble(Local("夜印 · 监视打印失败"), ex.Message);
+        }
+        finally
+        {
+            foreach (var item in batch.Items) item.Prepared?.ReleasePreview();
+            if (watchBatch == batch)
+            {
+                CancelWatchNotice();
+                if ((section == Section.Watch && editingRule == null) || section == Section.History) DrawSection();
+            }
+        }
+    }
+
+    async Task SubmitWatchPicks(WatchBatch batch, WatchPick[] picks)
+    {
+        foreach (var pick in picks)
+        {
+            while (watchBatch == batch && !pick.File.Cancelled && WatchBlocked()) await Task.Delay(250);
+            if (watchBatch != batch) return;
+            if (pick.File.Cancelled || pick.File.Processed || !pick.Included) continue;
+            await SubmitWatched(batch, pick);
+            pick.File.Processed = true;
+        }
+        if (batch.Failures.Count > 0)
+        {
+            TrayIcon.ShowBubble(Local("夜印 · 监视打印失败"), string.Join("\n", batch.Failures.Take(3)));
+            batch.Failures.Clear();
+        }
+    }
+
+    async Task OpenWatchQueue(WatchBatch batch, WatchPick[] picks)
+    {
+        if (!reviewing) RestoreDesktop();
+        // Keep unsaved edits and dialogs intact. Bringing the window forward lets
+        // the user finish them without a hidden prompt blocking the transfer.
+        bool notified = false;
+        while (watchBatch == batch && live)
+        {
+            if (!busy && !applyingFit && !pageDraftChanged && Shade.Visibility != Visibility.Visible &&
+                section is not (Section.Advanced or Section.File or Section.Studio) && editingRule == null)
+            {
+                Navigate(Section.Print);
+                if (Shade.Visibility != Visibility.Visible) break;
+            }
+            if (!notified)
+            {
+                StatusNotice(preferences.English ? "Finish the current action and return to the queue to add the files."
+                    : "请先完成当前操作，返回批量打印后会自动添加文件。");
+                notified = true;
+            }
+            await Task.Delay(200);
+        }
+        if (watchBatch != batch || !live) return;
+        var files = new Dictionary<string, WatchPick>(StringComparer.OrdinalIgnoreCase);
+        foreach (var pick in picks)
+            if (!pick.File.Cancelled) files[pick.File.Path] = pick;
+        if (files.Count == 0) return;
+        // Carry the batch destination into the queue without applying another
+        // printer's default template or modifying the folder rules.
+        if (picks[0].Printer is string destination && deviceName != destination)
+        {
+            deviceName = destination;
+            DrawFooter();
+        }
+        await ImportFiles(files.Keys.ToArray(), files);
+        watchNote = Local("已转到批量打印，未自动提交");
+    }
+
+    void RecordWatchFailure(WatchedFile item, string note, string destination = null)
+    {
+        history.Insert(0, new Entry(DateTime.Now, Path.GetFileName(item.Path), destination ?? item.Printer ?? "未选择打印机", 0, 1, 0,
+            item.Rule.Display, "失败", false, note, Path.GetDirectoryName(item.Path)));
+        PersistRecords();
+    }
+
+    async Task SubmitWatched(WatchBatch batch, WatchPick pick)
+    {
+        if (reviewing) throw new InvalidOperationException("离线检查禁止提交");
+        var item = pick.File;
+        var rule = item.Rule;
+        var path = item.Path;
+        var options = item.Options;
+        var printerName = pick.Printer;
+        var selection = pick.Sheets;
+        Document doc = item.Prepared;
+        bool queued = false, cancelled = false;
         string note = "未提交";
         try
         {
-            var options = RuleOptions(rule);
-            doc = await Task.Run(() => Document.Prepare(path, worksheetFit: options.WorksheetFit));
+            if (!WatchEngine.IsTracking(rule.Id) || !WatchRules.InWindow(WatchEngine.Now(), rule.AllDay, rule.StartTime, rule.EndTime))
+            {
+                cancelled = true;
+                note = Local("时段外跳过");
+                return;
+            }
+            var source = new FileInfo(path);
+            var stamp = item.Stamp;
+            if (!source.Exists || stamp != (source.Length, source.LastWriteTimeUtc.Ticks))
+                throw new IOException(Local("等待期间文件已改变，已停止打印。"));
+            busy = true;
+            LayoutRoot.IsEnabled = false;
+            TaskbarItemInfo = new System.Windows.Shell.TaskbarItemInfo
+            {
+                ProgressState = System.Windows.Shell.TaskbarItemProgressState.Indeterminate, Description = Path.GetFileName(path)
+            };
+            doc = await Task.Run(() => PrepareWatched(path, doc, selection, options.WorksheetFit));
+            if (stamp != (doc.SourceLength, doc.SourceTicks))
+                throw new IOException(Local("等待期间文件已改变，已停止打印。"));
             if (rule.CustomOptions != null || !string.IsNullOrWhiteSpace(rule.TemplateName))
                 doc.Overrides = WatchRules.TemplateToOverride(options);
             await Task.Run(doc.Inspect);
@@ -406,7 +667,7 @@ public partial class Desk
                 localQueue[previous] = doc;
             }
             current ??= doc;
-            if (string.IsNullOrWhiteSpace(printerName)) throw new InvalidOperationException("请先为规则选择本机打印机");
+            queued = true;
             if (printerName.Contains("Microsoft Print to PDF", StringComparison.OrdinalIgnoreCase))
             {
                 if (Rules().Where(r => r.Enabled).Any(r =>
@@ -419,6 +680,8 @@ public partial class Desk
             }
             string issue = await Task.Run(() => ValidateDevice(printerName, options));
             if (issue.Length != 0 || PageTotal(doc, options) == 0) throw new InvalidOperationException(issue.Length > 0 ? issue : "没有可打印页面");
+            if (item.Cancelled || watchBatch != batch || !WatchRules.InWindow(WatchEngine.Now(), rule.AllDay, rule.StartTime, rule.EndTime))
+                throw new InvalidOperationException(Local("时段外跳过"));
             var worker = new BatchPrinter(printerName, options, line => FileLogger.Write(line), null);
             var result = await RunOnSta(worker, new() { doc }, options,printerName);
             if (result.Ok != 1) throw new InvalidOperationException("打印失败，请检查本机日志");
@@ -436,6 +699,7 @@ public partial class Desk
         {
             note = ex.Message;
             if (doc != null && doc.State != "已提交") { doc.State = "失败"; doc.Error = ex.Message; }
+            batch.Failures.Add(Path.GetFileName(path) + " · " + note);
         }
         finally
         {
@@ -443,21 +707,20 @@ public partial class Desk
             busy = false;
             LayoutRoot.IsEnabled = true;
             watchNote = $"{rule.Display}  ·  {Path.GetFileName(path)}  ·  {note}";
-            if (doc == null)
+            if (queued)
             {
-                history.Insert(0, new Entry(DateTime.Now, Path.GetFileName(path), printerName ?? "未选择打印机", 0, 1, 0,
-                    rule.Display, "失败", false, note, Path.GetDirectoryName(path)));
-                PersistRecords();
-            }
-            else
-            {
-                RecordBatch(printerName ?? "未选择打印机", new() { doc }, false, watchNote);
+                item.Prepared = null; // The main queue now owns the converted preview.
+                RecordBatch(printerName, new() { doc }, false, watchNote);
                 doc.Enabled = false;
                 ScheduleSave();
             }
+            else
+            {
+                if (doc != item.Prepared) doc?.ReleasePreview();
+                if (!cancelled) RecordWatchFailure(item, note, printerName);
+            }
             FileLogger.Write(watchNote);
             RefreshAll();
-            if (section is Section.Watch or Section.History) DrawSection();
         }
     }
 }

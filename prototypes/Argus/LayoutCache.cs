@@ -18,7 +18,7 @@ internal sealed partial class Document
     internal static readonly SemaphoreSlim OfficeSlot = new(1);
 
     internal sealed record Layout(string Path, string Engine, string[] Names, int Fit, int Pages,
-        bool Wide, string[] Visible, BitmapSource Thumbnail, byte[] Sample)
+        bool Wide, string[] Visible, BitmapSource Thumbnail, byte[] Sample, int WorkbookSheetCount)
     {
         public bool Quick => Engine.StartsWith("MiniPdf", StringComparison.OrdinalIgnoreCase);
         public string Key => LayoutKey(Names, Fit, Quick);
@@ -108,7 +108,7 @@ internal sealed partial class Document
         }
     }
 
-    static Layout ReadLayout(string path, string engine, string[] names, int fit, string[] visible, bool excel)
+    static Layout ReadLayout(string path, string engine, string[] names, int fit, string[] visible, bool excel, int sheetCount)
     {
         lock (PdfGate)
         {
@@ -122,7 +122,7 @@ internal sealed partial class Document
                 thumb = BitmapSource.Create(raster.Width, raster.Height, 96, 96, PixelFormats.Bgr32, null, raster.Pixels, raster.Stride);
                 thumb.Freeze();
             }
-            return new Layout(path, engine, names, fit, pages, wide, visible, thumb, raster?.Pixels);
+            return new Layout(path, engine, names, fit, pages, wide, visible, thumb, raster?.Pixels, sheetCount);
         }
     }
 
@@ -145,6 +145,7 @@ internal sealed partial class Document
         SelectedSheets = next.Names;
         Fit = next.Fit;
         if (next.Visible?.Length > 0) Sheets = next.Visible;
+        if (next.WorkbookSheetCount > 0) WorkbookSheetCount = next.WorkbookSheetCount;
         Count = next.Pages;
         Page = 0;
         SourceWide = next.Wide;

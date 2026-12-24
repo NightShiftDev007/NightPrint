@@ -90,13 +90,18 @@ public partial class Desk
         else RenderTemplates();
     }
 
-    DockPanel PageLayout(string title, string subtitle, UIElement commands)
+    DockPanel PageLayout(string title, string subtitle, UIElement commands, FrameworkElement mark = null)
     {
         var page = new DockPanel();
         PageHost.Children.Add(page);
         var top = new DockPanel { Margin = new Thickness(4, 11, 1, 19) };
         DockPanel.SetDock(commands, Dock.Right);
         top.Children.Add(commands);
+        if (mark != null)
+        {
+            mark.Margin = new Thickness(0, 0, 14, 0);
+            top.Children.Add(mark);
+        }
         var group = new StackPanel();
         group.Children.Add(T(title, 23, "Ink", true));
         var hint = T(subtitle, 13, "Sub");

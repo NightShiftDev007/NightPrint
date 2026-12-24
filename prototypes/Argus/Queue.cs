@@ -87,7 +87,7 @@ public partial class Desk
     }
 
     // Pending rows are selected in the UI, but have no printable pages yet.
-    bool CheckedInQueue(Document d) => d.Included || (importing && d.Count == 0 && d.State != "失败");
+    bool CheckedInQueue(Document d) => d.Included || (importing && d.Enabled && d.Count == 0 && d.State != "失败");
 
     void DrawRows()
     {
@@ -365,8 +365,8 @@ public partial class Desk
         if (live && d.State is "失败" or "未发送")
             return Btn(T(d.State == "失败" ? "重试" : "继续", 13, d.State == "失败" ? "Orange" : "Blue"),
                 () => Retry(new[] { d }), d.Error ?? d.State);
-        if (d.Included && d.Scan?.HasOverflow == true)
-            return Btn(T(d.Scan.BeyondPageCount > 0 ? "超界" : "贴边", 13, "Orange"),
+        if (d.Included && SourceWarning(d))
+            return Btn(T(d.Scan?.BeyondPageCount > 0 ? "超界" : "表格过宽", 13, "Orange"),
                 () => { Select(d); InspectLayout(d); }, (d.State ?? "就绪") + " · " + LayoutSummary(d));
         string tint = !d.Included ? "Sub" : d.Placeholder || d.State == "失败" ? "Orange" : "Green";
         var dot = new Border { Background = B(tint), Width = 6, Height = 6, CornerRadius = new CornerRadius(3), Margin = new Thickness(0, 0, 6, 0) };

@@ -69,6 +69,7 @@ public partial class Desk
                     """);
             }
             WriteWord(source, false);
+            File.Copy(source, Path.Combine(folder, "签到表.docx"), true);
             WriteWord(marked, true);
             var original = File.ReadAllBytes(marked);
             string copy;

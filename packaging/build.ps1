@@ -23,7 +23,7 @@ if (!$NoRestore) {
 & $Dotnet publish $project -c Release -r win-x64 --self-contained true --no-restore -m:1 -p:UseSharedCompilation=false -p:DebugType=None -p:DebugSymbols=false '-p:SatelliteResourceLanguages=zh-Hans%3Ben' -o $stage
 if ($LASTEXITCODE) { throw 'Publish failed.' }
 
-$required = @('NightPrint.exe','PrintPileWorker.exe','PrintPileWorker.runtimeconfig.json','coreclr.dll','hostfxr.dll','PresentationFramework.dll','pdfium.dll','e_sqlite3.dll','Tesseract.dll','x64/tesseract50.dll','x64/leptonica-1.82.0.dll','tessdata/chi_sim.traineddata','tessdata/eng.traineddata','tessdata/pdf.ttf','LICENSE','NOTICE')
+$required = @('NightPrint.exe','NightPrint.ico','PrintPileWorker.exe','PrintPileWorker.runtimeconfig.json','coreclr.dll','hostfxr.dll','PresentationFramework.dll','pdfium.dll','e_sqlite3.dll','Tesseract.dll','x64/tesseract50.dll','x64/leptonica-1.82.0.dll','tessdata/chi_sim.traineddata','tessdata/eng.traineddata','tessdata/pdf.ttf','LICENSE','NOTICE')
 foreach ($name in $required) {
     if (!(Test-Path -LiteralPath (Join-Path $stage $name) -PathType Leaf)) { throw "Missing $name" }
 }
