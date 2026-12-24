@@ -67,6 +67,7 @@ struct TaskFile: Codable {
         let copies: Int
         let included: Bool
         let rotation: Int?
+        let sheets: [String]?
     }
     let version: Int
     let layout: String
@@ -79,7 +80,7 @@ struct TaskFile: Codable {
         panel.message = "只保存本机文件路径、份数、选页和排版，请保留原件。"
         guard panel.runModal() == .OK, let url = panel.url else { return }
         let task = TaskFile(version: 1, layout: layout.rawValue, items: files.map {
-            Item(path: $0.url.path, range: $0.range, copies: $0.copies, included: $0.included, rotation: $0.rotation)
+            Item(path: $0.url.path, range: $0.range, copies: $0.copies, included: $0.included, rotation: $0.rotation, sheets: $0.workbook?.chosen)
         })
         try JSONEncoder().encode(task).write(to: url, options: .atomic)
     }
@@ -102,7 +103,7 @@ struct TaskFile: Codable {
             guard item.path.hasPrefix("/"), printSource(path) || isOfficeSource(path), (1...99).contains(item.copies) else {
                 throw PrintIssue("文件缺失或参数有误，已保留原队列。\n\(item.path)")
             }
-            var file = try await QueueFile.read(path)
+            var file = try await QueueFile.read(path, sheets: item.sheets)
             file.range = item.range
             file.copies = item.copies
             file.included = item.included

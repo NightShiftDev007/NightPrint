@@ -10,21 +10,22 @@ struct PrintIssue: LocalizedError {
 struct QueueFile: Identifiable {
     let id = UUID()
     let url: URL
-    let source: PDFDocument
+    var source: PDFDocument
+    var workbook: Office.Workbook?
     var included = true
     var range = ""
     var copies = 1
     var rotation = 0
     var name: String { url.lastPathComponent }
 
-    static func read(_ url: URL) async throws -> QueueFile {
+    static func read(_ url: URL, sheets: [String]? = nil) async throws -> QueueFile {
         if isOfficeSource(url) {
-            return try await Task.detached(priority: .userInitiated) { try QueueFile(url) }.value
+            return try await Task.detached(priority: .userInitiated) { try QueueFile(url, sheets: sheets) }.value
         }
         return try QueueFile(url)
     }
 
-    init(_ url: URL) throws {
+    init(_ url: URL, sheets: [String]? = nil) throws {
         self.url = url
         guard url.isFileURL else { throw PrintIssue("请添加本地文件。") }
         switch url.pathExtension.lowercased() {
@@ -43,7 +44,9 @@ struct QueueFile: Identifiable {
             source.insert(page, at: 0)
         default:
             if isOfficeSource(url) {
-                source = try Office.convert(url)
+                let converted = try Office.convert(url, selection: sheets)
+                source = converted.0
+                workbook = converted.1
                 return
             }
             throw PrintIssue("支持 PDF、图片、TXT、RTF。其他文档请先导出为 PDF。")

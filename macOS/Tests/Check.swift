@@ -110,6 +110,7 @@ struct Check {
         let exportedText = PDFDocument(url: ocrURL)?.string ?? ""
         try check(exportedText.lowercased().contains("nightprint"), "searchable OCR layer, read back: \(exportedText.prefix(100))")
         try checkToolbox(merged, first: first, photo: photo, dir: dir)
+        try checkWorkbooks(dir)
     }
 
     static func checkToolbox(_ merged: PDFDocument, first: QueueFile, photo: QueueFile, dir: URL) throws {

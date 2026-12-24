@@ -19,6 +19,13 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+      - name: Install LibreOffice for workbook integration tests
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: "1"
+        run: |
+          if [[ ! -x /Applications/LibreOffice.app/Contents/MacOS/soffice ]]; then
+            brew install --cask libreoffice || brew install --cask libreoffice-still
+          fi
       - name: Test and build universal app
         run: |
           set -o pipefail
