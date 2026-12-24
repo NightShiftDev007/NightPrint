@@ -15,7 +15,7 @@ for size in 16 32 128 256 512; do
     sips -z "$((size * 2))" "$((size * 2))" "$icon" --out "$work/NightPrint.iconset/icon_${size}x${size}@2x.png" >/dev/null
 done
 iconutil -c icns "$work/NightPrint.iconset" -o "$app/Contents/Resources/NightPrint.icns"
-xcrun swiftc -swift-version 5 -parse-as-library macOS/Sources/{PrintQueue,Files,Tools,FolderWatch,Office}.swift macOS/Tests/Check.swift -o "$work/check"
+xcrun swiftc -swift-version 5 -parse-as-library macOS/Sources/{PrintQueue,Files,Tools,FolderWatch,Office,OutputPlan}.swift macOS/Tests/Check.swift -o "$work/check"
 "$work/check" "$icon"
 for arch in arm64 x86_64; do
     xcrun swiftc -swift-version 5 -parse-as-library -O -target "${arch}-apple-macos13.0" macOS/Sources/*.swift -o "$work/$arch"

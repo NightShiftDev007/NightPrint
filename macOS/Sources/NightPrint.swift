@@ -50,6 +50,8 @@ struct Workspace: View {
     @State private var dropping = false
     @State private var importing = false
     @State private var showTemplates = false
+    @State private var toolbox: ToolboxInput?
+    @State private var picking: QueueFile?
 
     private var selectedFile: QueueFile? {
         files.first { $0.id == selected }
@@ -124,19 +126,43 @@ struct Workspace: View {
         }
     }
 
+    private func exportFiles() throws {
+        let batch = try PrintBatch(files)
+        let panel = NSOpenPanel()
+        panel.canChooseDirectories = true
+        panel.canChooseFiles = false
+        panel.canCreateDirectories = true
+        panel.prompt = "分别导出"
+        panel.message = "将在新文件夹内生成 \(batch.entries.count) 份 PDF。每个文件独立排版，保留选页、旋转和份数。"
+        guard panel.runModal() == .OK, let parent = panel.url else { return }
+        let folder = try batch.exportSeparately(into: parent, layout: layout)
+        NSWorkspace.shared.open(folder)
+    }
+
+    private func openToolbox() throws {
+        let batch = try PrintBatch(files)
+        let hidden = batch.entries.filter { !query.isEmpty && !$0.file.name.localizedCaseInsensitiveContains(query) }
+        toolbox = ToolboxInput(document: try layout.render(batch.compose()), layout: layout,
+                               fileCount: batch.entries.count, hiddenCount: hidden.count)
+    }
+
+    @discardableResult private func submit(_ pdf: PDFDocument, mode: String = "") throws -> Bool {
+        let job = try printOperation(for: pdf)
+        guard job.run() else { return false }
+        if saveHistory {
+            let names = files.filter { $0.included }.map(\.name)
+            let name = names.count == 1 ? names[0] : "\(names.first ?? "NightPrint") 等 \(names.count) 个文件"
+            history.add(mode.isEmpty ? name : "\(mode) · \(name)", pages: pdf.pageCount)
+        }
+        return true
+    }
+
     @ViewBuilder private func actions(_ document: @escaping () throws -> PDFDocument) -> some View {
         Button { perform { try save(document()) } } label: {
             Label("导出 PDF", systemImage: "square.and.arrow.up")
         }.keyboardShortcut("s")
         Button {
-            perform {
-                let pdf = try document()
-                let job = try printOperation(for: pdf)
-                if job.run() && saveHistory {
-                    let names = files.filter { $0.included }.map(\.name)
-                    history.add(names.count == 1 ? names[0] : "\(names.first ?? "NightPrint") 等 \(names.count) 个文件", pages: pdf.pageCount)
-                }
-            }
+            perform { _ = try submit(document()) }
         } label: {
             Label("打印…", systemImage: "printer.fill")
         }.buttonStyle(.borderedProminent).keyboardShortcut("p")
@@ -151,7 +177,9 @@ struct Workspace: View {
                     .foregroundStyle(Color.accentColor)
                 Text(item.name).fontWeight(.medium).lineLimit(1).truncationMode(.middle).help(item.url.path)
                 Spacer()
-                Text("\(item.source.pageCount) 页").foregroundStyle(.secondary)
+                Button { picking = item } label: {
+                    Label("\(item.source.pageCount) 页", systemImage: "square.grid.2x2")
+                }.buttonStyle(.borderless).help("通过缩略图选页")
                 Menu {
                     Button("全部页") { file.range.wrappedValue = "" }
                     Button("只打奇数页") { file.range.wrappedValue = stride(from: 1, through: item.source.pageCount, by: 2).map(String.init).joined(separator: ",") }
@@ -205,6 +233,8 @@ struct Workspace: View {
                     Button("按文件名排序") { files.sort { $0.name.localizedStandardCompare($1.name) == .orderedAscending } }
                     Button("倒序排列") { files.reverse() }
                     Divider()
+                    Button("分别导出 PDF…") { perform { try exportFiles() } }
+                        .disabled(!files.contains { $0.included })
                     Button("保存队列…") { perform { try TaskFile.save(files, layout: layout) } }.disabled(files.isEmpty)
                     Button("打开队列…") {
                         guard let url = TaskFile.choose() else { return }
@@ -272,7 +302,7 @@ struct Workspace: View {
             switch plan {
             case .success(let batch):
                 let hidden = batch.entries.filter { !query.isEmpty && !$0.file.name.localizedCaseInsensitiveContains(query) }.count
-                Text("已选 \(batch.entries.count) 个文件 · 输出 \((batch.pageCount + layout.slots - 1) / layout.slots) 页").fontWeight(.medium).monospacedDigit()
+                Text("已选 \(batch.entries.count) 个文件 · 输出 \(layout.outputCount(batch.pageCount)) 页").fontWeight(.medium).monospacedDigit()
                 if hidden > 0 { Text("含隐藏的 \(hidden) 项").foregroundStyle(.orange) }
                 Spacer()
                 Picker("排版", selection: $layout) {
@@ -295,6 +325,8 @@ struct Workspace: View {
         VStack(spacing: 0) {
             HStack(spacing: 14) {
                 Label("批量打印", systemImage: "printer.fill").font(.headline).foregroundStyle(Color.accentColor)
+                Button("打印工具箱") { perform { try openToolbox() } }
+                    .disabled(!files.contains { $0.included })
                 Button("打印模板") { showTemplates = true }
                 Button("打印历史") { showHistory = true }
                 Menu("文件夹监视") {
@@ -336,6 +368,17 @@ struct Workspace: View {
         } isTargeted: { dropping = $0 }
         .onOpenURL { url in if preview == nil { add([url]) } }
         .onChange(of: watcher.failure) { failure in if let failure { message = failure } }
+        .sheet(item: $toolbox) { input in
+            ToolboxView(input: input, save: save, submit: submit)
+        }
+        .sheet(item: $picking) { item in
+            PagePicker(item: item) { range in
+                if let index = files.firstIndex(where: { $0.id == item.id }) {
+                    files[index].range = range
+                    selected = item.id
+                }
+            }
+        }
         .sheet(isPresented: $showTemplates) {
             Templates(layout: layout, copies: files.first(where: { $0.included })?.copies ?? 1) { preset in
                 layout = preset.mode

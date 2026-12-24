@@ -50,6 +50,19 @@ struct QueueFile: Identifiable {
         }
     }
 
+    static func compactRange(_ pages: [Int]) -> String {
+        var parts = [String]()
+        var i = 0
+        while i < pages.count {
+            let first = pages[i] + 1
+            while i + 1 < pages.count && pages[i + 1] == pages[i] + 1 { i += 1 }
+            let last = pages[i] + 1
+            parts.append(first == last ? String(first) : "\(first)-\(last)")
+            i += 1
+        }
+        return parts.joined(separator: ",")
+    }
+
     // 保留用户指定的顺序，重叠页码只打印一次。重复整份请使用份数。
     static func pages(_ input: String, count: Int) throws -> [Int] {
         let text = input.trimmingCharacters(in: .whitespacesAndNewlines)

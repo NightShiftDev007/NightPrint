@@ -9,13 +9,31 @@ enum LayoutMode: String, CaseIterable {
     case fit = "适配 A4"
     case two = "A4 每面 2 页"
     case four = "A4 每面 4 页"
+    case booklet = "A4 对折小册子"
     var slots: Int {
-        switch self { case .two: return 2; case .four: return 4; default: return 1 }
+        switch self { case .two, .booklet: return 2; case .four: return 4; default: return 1 }
+    }
+
+    func outputCount(_ count: Int) -> Int {
+        if self == .booklet { return ((count + 3) / 4) * 2 }
+        return (count + slots - 1) / slots
+    }
+
+    // 对折后从左向右阅读。每张纸从外向内分别放置正反面，尾部不足四页时留空。
+    func pageIndex(side: Int, slot: Int, count: Int) -> Int? {
+        let index: Int
+        if self == .booklet {
+            let outer = outputCount(count) * 2 - 1 - side
+            index = (side.isMultiple(of: 2) == (slot == 0)) ? outer : side
+        } else {
+            index = side * slots + slot
+        }
+        return index < count ? index : nil
     }
 
     func render(_ pdf: PDFDocument) throws -> PDFDocument {
         if self == .original { return pdf }
-        var sheet = CGRect(x: 0, y: 0, width: self == .two ? 842 : 595, height: self == .two ? 595 : 842)
+        var sheet = CGRect(x: 0, y: 0, width: slots == 2 ? 842 : 595, height: slots == 2 ? 595 : 842)
         let columns = slots > 1 ? 2 : 1
         let rows = slots / columns
         let width = sheet.width / CGFloat(columns)
@@ -23,10 +41,11 @@ enum LayoutMode: String, CaseIterable {
         let data = NSMutableData()
         let failed = PrintIssue("无法完成拼版，请检查原件或改用原始页面。")
         guard let sink = CGDataConsumer(data: data), let context = CGContext(consumer: sink, mediaBox: &sheet, nil) else { throw failed }
-        for start in stride(from: 0, to: pdf.pageCount, by: slots) {
+        for side in 0..<outputCount(pdf.pageCount) {
             context.beginPDFPage(nil)
-            for slot in 0..<slots where start + slot < pdf.pageCount {
-                guard let page = pdf.page(at: start + slot) else { throw failed }
+            for slot in 0..<slots {
+                guard let index = pageIndex(side: side, slot: slot, count: pdf.pageCount) else { continue }
+                guard let page = pdf.page(at: index) else { throw failed }
                 let bounds = page.bounds(for: .cropBox)
                 guard bounds.width > 0, bounds.height > 0 else { throw failed }
                 let rotated = page.rotation % 180 != 0
@@ -44,7 +63,7 @@ enum LayoutMode: String, CaseIterable {
             context.endPDFPage()
         }
         context.closePDF()
-        guard let output = PDFDocument(data: data as Data), output.pageCount == (pdf.pageCount + slots - 1) / slots else { throw failed }
+        guard let output = PDFDocument(data: data as Data), output.pageCount == outputCount(pdf.pageCount) else { throw failed }
         return output
     }
 }

@@ -88,5 +88,52 @@ struct Check {
         try exportPDF(ocr, to: ocrURL, sources: [txt, url])
         let exportedText = PDFDocument(url: ocrURL)?.string ?? ""
         try check(exportedText.lowercased().contains("nightprint"), "searchable OCR layer, read back: \(exportedText.prefix(100))")
+        try checkToolbox(merged, first: first, photo: photo, dir: dir)
+    }
+
+    static func checkToolbox(_ merged: PDFDocument, first: QueueFile, photo: QueueFile, dir: URL) throws {
+        let ordered = [5, 0, 1, 2, 4]
+        try check(try QueueFile.pages(QueueFile.compactRange(ordered), count: 6) == ordered, "thumbnail order preserved")
+        let booklet = LayoutMode.booklet
+        let expected: [Int?] = [nil, 0, 1, 6, 5, 2, 3, 4]
+        let order = (0..<8).map { booklet.pageIndex(side: $0 / 2, slot: $0 % 2, count: 7) }
+        try check(order == expected, "booklet front/back order and padding")
+        for n in 1...50 {
+            let slots = booklet.outputCount(n) * 2
+            let indices = (0..<slots).compactMap { booklet.pageIndex(side: $0 / 2, slot: $0 % 2, count: n) }
+            guard indices.sorted() == Array(0..<n), slots % 4 == 0, slots - n < 4 else {
+                throw PrintIssue("booklet ordering failed for \(n)")
+            }
+        }
+        try check(try booklet.render(merged).pageCount == 4, "seven-page booklet")
+        try check(try booklet.render(photo.source).pageCount == 2, "single page plus blank booklet back")
+        let imposed = try LayoutMode.two.render(merged)
+        var plan = OutputPlan(mode: .proof, start: 2)
+        try check(try plan.document(from: imposed).pageCount == 1, "proof after imposition")
+        plan.mode = .resume
+        try check(try plan.document(from: imposed).pageCount == 3, "resume includes starting side")
+        plan.start = 5
+        try reject("invalid resume") { _ = try plan.document(from: imposed) }
+        plan.mode = .range
+        try reject("blank reprint range") { _ = try plan.document(from: imposed) }
+        plan.range = "4,2-3,2"
+        try check(try plan.indices(count: 4) == [3,1,2], "range order and duplicate removal")
+        plan.mode = .duplex
+        try reject("one-sided duplex") { _ = try plan.document(from: photo.source) }
+        try check(try plan.indices(count: 7) == [0,2,4,6], "duplex fronts")
+        plan.backs = true
+        try check(try plan.indices(count: 6) == [1,3,5], "even duplex backs")
+        plan.reverseBacks = true
+        plan.rotateBacks = true
+        try check(try plan.indices(count: 7) == [nil,5,3,1], "reversed backs with blank first")
+        let backs = try plan.document(from: merged)
+        try check(backs.pageCount == 4 && backs.page(at: 1)?.rotation == 180 && merged.page(at: 5)?.rotation == 0, "rotate backs only")
+        let old = dir.appendingPathComponent("NightPrint")
+        try FileManager.default.createDirectory(at: old, withIntermediateDirectories: false)
+        let separate = try PrintBatch([first, photo, first]).exportSeparately(into: dir, layout: .four)
+        let urls = try FileManager.default.contentsOfDirectory(at: separate, includingPropertiesForKeys: nil).sorted { $0.path < $1.path }
+        try check(separate.lastPathComponent == "NightPrint 2" && urls.count == 3, "no overwrite and duplicate file names")
+        try check(urls.map { PDFDocument(url: $0)?.pageCount ?? 0 } == [2,1,2], "separate export resets layout at file boundaries")
+        try check(PDFDocument(url: first.url)?.pageCount == 4, "source file unchanged after split export")
     }
 }
