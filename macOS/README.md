@@ -1,4 +1,4 @@
-# NightPrint for macOS · 0.3.0 开发预览
+# NightPrint for macOS · 0.3.1 开发预览
 
 本分支用于验证 macOS 13 及以上版本的 Apple 芯片和 Intel Mac。Windows 正式版仍从 [Releases](https://github.com/NightShiftDev007/NightPrint/releases) 下载。
 
@@ -9,6 +9,17 @@
 3. 等复制结束，推出磁盘映像，从「应用程序」打开 NightPrint。预览版只有本地临时签名，未经 Apple 公证，系统可能阻止运行。
 
 开发者可在已安装 Xcode 命令行工具和 Python 3.11 或更高版本的 Mac 上从仓库根目录运行 `bash macOS/build.sh`。打包脚本使用临时 Python 环境生成访达布局，构建时需要联网下载依赖。使用安装包无需安装 Python。
+
+## 0.3.1 · 按需安装 LibreOffice
+
+打印 PDF、图片、TXT 和 RTF 无需 LibreOffice。仅在需要处理 Office 文档时安装即可。
+
+1. 首次添加 Word、Excel、PowerPoint 或 OpenDocument 文件，或打开含这些文件的任务时，NightPrint 会检查系统和当前用户的「应用程序」文件夹。已有可用版本时直接使用。也可从「设置 → 启动与关闭 → Office 文档支持」提前安装。
+2. 点击「下载并安装」，NightPrint 会联网下载官方 LibreOffice 26.8.4。按架构选择 [Apple 芯片版](https://download.documentfoundation.org/libreoffice/stable/26.8.4/mac/aarch64/LibreOffice_26.8.4_MacOS_aarch64.dmg.mirrorlist)（约 301 MB）或 [Intel 版](https://download.documentfoundation.org/libreoffice/stable/26.8.4/mac/x86_64/LibreOffice_26.8.4_MacOS_x86-64.dmg.mirrorlist)（约 312 MB）。核对大小、SHA-256 和签名后安装到 `~/Applications/LibreOffice.app`，不会覆盖同名应用。系统可能提示确认首次打开。
+3. 安装成功后自动继续导入。选择「暂不安装」会跳过本批 Office 文件，其他支持的文件照常添加。如果正在打开保存的任务，取消安装会保留现有队列。下载失败可以重试，或通过 [LibreOffice 官网](https://www.libreoffice.org/download/) 手动安装。
+4. 监视文件夹收到表格却缺少 LibreOffice 时，倒计时会停止。点「安装 LibreOffice 并读取表格」并确认即可继续，安装后仍需手动核对打印。
+
+下载软件需要网络，文档转换在本机完成。NightPrint 不会将打印文件上传到下载服务。
 
 ## 0.3.0 新功能
 
@@ -74,7 +85,7 @@
 
 ### 格式和平台差异
 
-- 支持 UTF-8 TXT 和 RTF。需要 Word、Excel、PowerPoint 或 OpenDocument 时，请先安装 [LibreOffice](https://www.libreoffice.org/download/download-libreoffice/) 到 `/Applications/LibreOffice.app`。NightPrint 在本机临时目录中[转换为 PDF](https://help.libreoffice.org/latest/en-US/text/shared/guide/start_parameters.html)，不修改原件。仅导入可信文档。字体、分页和受支持格式取决于 LibreOffice。XLS 和 ODS 会先转换到临时 XLSX 再选表，请核对分页与样式。不能转换时请先在源应用中导出 PDF。
+- 支持 UTF-8 TXT 和 RTF。Office 文档可按上方提示安装 LibreOffice，NightPrint 在本机临时目录中[转换为 PDF](https://help.libreoffice.org/latest/en-US/text/shared/guide/start_parameters.html)，不修改原件。仅导入可信文档。字体、分页和受支持格式取决于 LibreOffice。XLS 和 ODS 会先转换到临时 XLSX 再选表，请核对分页与样式。不能转换时请先在源应用中导出 PDF。
 - 预览版暂不导入加密 PDF。合并或重新排版会创建新 PDF，交互表单、链接和数字签名不保证保留。请保留原件。
 - 通过 [PDFKit](https://developer.apple.com/documentation/pdfkit/pdfdocument/printoperation%28for%3Ascalingmode%3Aautorotate%3A%29) 调用系统打印面板，单双面、颜色、纸张等取决于打印机驱动。监视只在本次运行期间生效，一次一个文件夹。未启用自动打印时需在系统面板确认。
 - 暂未移植 Windows 资源管理器集成、WPS/Office 自动化、AI 接口、跨次续打计划及 Windows 数据迁移。Windows 正式版和 macOS 预览版分别维护。
