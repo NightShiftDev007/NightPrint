@@ -25,6 +25,8 @@ struct QueueFile: Identifiable {
                 throw PrintIssue("无法读取 PDF，请检查文件是否损坏或加密。")
             }
             source = pdf
+        case "txt", "rtf":
+            source = try textDocument(url)
         case "png", "jpg", "jpeg", "heic":
             guard let image = NSImage(contentsOf: url), let page = PDFPage(image: image) else {
                 throw PrintIssue("无法读取图片。")
@@ -32,7 +34,7 @@ struct QueueFile: Identifiable {
             source = PDFDocument()
             source.insert(page, at: 0)
         default:
-            throw PrintIssue("支持 PDF、PNG、JPEG 和 HEIC。其他文档请先导出为 PDF。")
+            throw PrintIssue("支持 PDF、图片、TXT、RTF。其他文档请先导出为 PDF。")
         }
     }
 

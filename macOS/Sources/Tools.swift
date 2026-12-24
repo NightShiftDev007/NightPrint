@@ -1,0 +1,163 @@
+import AppKit
+import PDFKit
+import Vision
+import SwiftUI
+
+enum LayoutMode: String, CaseIterable {
+    case original = "原始页面"
+    case fit = "适配 A4"
+    case two = "A4 每面 2 页"
+    case four = "A4 每面 4 页"
+    var slots: Int {
+        switch self { case .two: return 2; case .four: return 4; default: return 1 }
+    }
+
+    func render(_ pdf: PDFDocument) throws -> PDFDocument {
+        if self == .original { return pdf }
+        var sheet = CGRect(x: 0, y: 0, width: self == .two ? 842 : 595, height: self == .two ? 595 : 842)
+        let columns = slots > 1 ? 2 : 1
+        let rows = slots / columns
+        let width = sheet.width / CGFloat(columns)
+        let height = sheet.height / CGFloat(rows)
+        let data = NSMutableData()
+        let failed = PrintIssue("无法完成拼版，请检查原件或改用原始页面。")
+        guard let sink = CGDataConsumer(data: data), let context = CGContext(consumer: sink, mediaBox: &sheet, nil) else { throw failed }
+        for start in stride(from: 0, to: pdf.pageCount, by: slots) {
+            context.beginPDFPage(nil)
+            for slot in 0..<slots where start + slot < pdf.pageCount {
+                guard let page = pdf.page(at: start + slot) else { throw failed }
+                let bounds = page.bounds(for: .cropBox)
+                guard bounds.width > 0, bounds.height > 0 else { throw failed }
+                let rotated = page.rotation % 180 != 0
+                let w = rotated ? bounds.height : bounds.width
+                let h = rotated ? bounds.width : bounds.height
+                let scale = min((width - 28) / w, (height - 28) / h)
+                let x = CGFloat(slot % columns) * width + (width - w * scale) / 2
+                let y = CGFloat(rows - 1 - slot / columns) * height + (height - h * scale) / 2
+                context.saveGState()
+                context.translateBy(x: x, y: y)
+                context.scaleBy(x: scale, y: scale)
+                page.draw(with: .cropBox, to: context)
+                context.restoreGState()
+            }
+            context.endPDFPage()
+        }
+        context.closePDF()
+        guard let output = PDFDocument(data: data as Data), output.pageCount == (pdf.pageCount + slots - 1) / slots else { throw failed }
+        return output
+    }
+}
+
+enum OfflineOCR {
+    static func recognize(_ image: CGImage) throws -> String {
+        let request = VNRecognizeTextRequest()
+        request.recognitionLevel = .accurate
+        request.recognitionLanguages = ["zh-Hans", "en-US"]
+        request.usesLanguageCorrection = true
+        try VNImageRequestHandler(cgImage: image, options: [:]).perform([request])
+        return (request.results ?? []).compactMap { $0.topCandidates(1).first?.string }.joined(separator: "\n")
+    }
+}
+
+struct OCRView: View {
+    let document: PDFDocument
+    @Environment(\.dismiss) private var dismiss
+    @State private var text = ""
+    @State private var processed = 0
+    @State private var done = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack {
+                Label("离线文字识别", systemImage: "text.viewfinder").font(.headline)
+                Spacer()
+                Text("\(processed) / \(document.pageCount) 页").monospacedDigit()
+                Button("复制文字") {
+                    NSPasteboard.general.clearContents()
+                    NSPasteboard.general.setString(text, forType: .string)
+                }.disabled(text.isEmpty)
+                Button(done ? "完成" : "停止并关闭") { dismiss() }.keyboardShortcut(.cancelAction)
+            }
+            if !done { ProgressView(value: Double(processed), total: Double(document.pageCount)) }
+            TextEditor(text: $text).font(.body)
+            Text("识别所选原件的全部页面。处理在本机进行，请对照原件核对结果。").foregroundStyle(.secondary)
+        }.padding().frame(width: 680, height: 500)
+        .task {
+            for index in 0..<document.pageCount {
+                if Task.isCancelled { return }
+                do {
+                    guard let page = document.page(at: index) else { throw PrintIssue("无法读取页面") }
+                    let size = page.bounds(for: .cropBox).size
+                    let scale = 2400 / max(size.width, size.height, 1)
+                    let bitmap = page.thumbnail(of: CGSize(width: size.width * scale, height: size.height * scale), for: .cropBox)
+                    guard let image = bitmap.cgImage(forProposedRect: nil, context: nil, hints: nil) else { throw PrintIssue("无法生成识别图像") }
+                    let result = try await Task.detached(priority: .userInitiated) {
+                        try OfflineOCR.recognize(image)
+                    }.value
+                    text += "第 \(index + 1) 页\n" + (result.isEmpty ? "未识别到文字" : result) + "\n\n"
+                } catch { text += "第 \(index + 1) 页 · \(error.localizedDescription)\n\n" }
+                processed = index + 1
+            }
+            done = true
+        }
+    }
+}
+
+struct HistoryItem: Identifiable, Codable {
+    let id: UUID
+    let time: Date
+    let name: String
+    let pages: Int
+}
+
+final class History: ObservableObject {
+    private let key = "NightPrint.printHistory"
+    @Published private(set) var records: [HistoryItem] = []
+    init() {
+        if let data = UserDefaults.standard.data(forKey: key) {
+            records = (try? JSONDecoder().decode([HistoryItem].self, from: data)) ?? []
+        }
+    }
+    func add(_ name: String, pages: Int) {
+        records.insert(HistoryItem(id: UUID(), time: Date(), name: name, pages: pages), at: 0)
+        records = Array(records.prefix(200))
+        UserDefaults.standard.set(try? JSONEncoder().encode(records), forKey: key)
+    }
+    func clear() {
+        records = []
+        UserDefaults.standard.removeObject(forKey: key)
+    }
+}
+
+struct HistoryView: View {
+    @ObservedObject var history: History
+    @Environment(\.dismiss) private var dismiss
+    @State private var confirm = false
+    var body: some View {
+        VStack(spacing: 12) {
+            HStack {
+                Text("打印历史").font(.headline)
+                Spacer()
+                Button("清空记录") { confirm = true }.disabled(history.records.isEmpty)
+                Button("完成") { dismiss() }.keyboardShortcut(.cancelAction)
+            }
+            if history.records.isEmpty {
+                Text("暂无提交记录").frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else {
+                List(history.records) { item in
+                    HStack {
+                        Text(item.time, format: .dateTime.month().day().hour().minute()).foregroundStyle(.secondary)
+                        Text(item.name).lineLimit(1).truncationMode(.middle)
+                        Spacer()
+                        Text("\(item.pages) 页").monospacedDigit()
+                    }
+                }
+            }
+            Text("仅在本机记录最近 200 次系统打印操作。页数按输出文档统计，不代表设备实际出纸。")
+                .font(.caption).foregroundStyle(.secondary)
+        }.padding().frame(width: 620, height: 430)
+        .confirmationDialog("清空本机打印记录？", isPresented: $confirm, titleVisibility: .visible) {
+            Button("清空", role: .destructive) { history.clear() }
+        }
+    }
+}

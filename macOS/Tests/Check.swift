@@ -53,5 +53,22 @@ struct Check {
         try reject("unsupported file") { _ = try QueueFile(dir.appendingPathComponent("unknown.exe")) }
         try reject("batch limit") { _ = try PrintBatch(Array(repeating: first, count: 400)) }
         try check(try printOperation(for: merged).showsPrintPanel, "printer dialog required, no job submitted")
+        try check(try LayoutMode.two.render(merged).pageCount == 4, "2-up")
+        try check(try LayoutMode.four.render(merged).pageCount == 2, "4-up")
+        try check(try LayoutMode.fit.render(merged).pageCount == 7, "A4")
+        let watch = FolderWatch()
+        watch.start(dir)
+        let txt = dir.appendingPathComponent("文本.txt")
+        try String(repeating: "NightPrint 批量打印\n", count: 250).write(to: txt, atomically: true, encoding: .utf8)
+        watch.scan()
+        try check(watch.pending.isEmpty, "watcher waits for stable file")
+        watch.scan()
+        try check(watch.pending.map(\.lastPathComponent) == [txt.lastPathComponent], "watcher ignores preexisting files")
+        watch.clear()
+        watch.scan()
+        try check(watch.pending.isEmpty, "watcher does not resubmit ignored files")
+        watch.stop()
+        try check(try QueueFile(txt).source.pageCount > 1, "plain text pagination")
+        try check(expandFolders([dir]).count == 4, "folder import")
     }
 }

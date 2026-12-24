@@ -1,0 +1,103 @@
+import AppKit
+import CoreText
+import PDFKit
+import UniformTypeIdentifiers
+
+let printableExtensions: Set<String> = ["pdf", "jpg", "jpeg", "png", "heic", "txt", "rtf"]
+
+func printSource(_ url: URL) -> Bool {
+    guard printableExtensions.contains(url.pathExtension.lowercased()),
+          !url.lastPathComponent.hasPrefix("~"),
+          let values = try? url.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey]) else { return false }
+    return values.isRegularFile == true && values.isSymbolicLink != true
+}
+
+func expandFolders(_ urls: [URL]) -> [URL] {
+    urls.flatMap { url -> [URL] in
+        guard url.isFileURL, (try? url.resourceValues(forKeys: [.isDirectoryKey]))?.isDirectory == true,
+              let children = FileManager.default.enumerator(at: url, includingPropertiesForKeys: [.isRegularFileKey, .isSymbolicLinkKey],
+                                                          options: [.skipsHiddenFiles, .skipsPackageDescendants])
+        else { return [url] }
+        return children.compactMap { $0 as? URL }.filter(printSource)
+            .sorted { $0.path.localizedStandardCompare($1.path) == .orderedAscending }
+    }
+}
+
+func textDocument(_ url: URL) throws -> PDFDocument {
+    let content: NSAttributedString
+    if url.pathExtension.lowercased() == "rtf" {
+        content = try NSAttributedString(url: url, options: [.documentType: NSAttributedString.DocumentType.rtf], documentAttributes: nil)
+    } else {
+        content = NSAttributedString(string: try String(contentsOf: url, encoding: .utf8),
+                                     attributes: [.font: NSFont.systemFont(ofSize: 12), .foregroundColor: NSColor.black])
+    }
+    let failed = PrintIssue("文本为空或无法排版。")
+    guard content.length > 0 else { throw failed }
+    let framesetter = CTFramesetterCreateWithAttributedString(content)
+    var rect = CGRect(x: 0, y: 0, width: 595, height: 842)
+    let path = CGPath(rect: rect.insetBy(dx: 42, dy: 42), transform: nil)
+    let data = NSMutableData()
+    guard let sink = CGDataConsumer(data: data), let ctx = CGContext(consumer: sink, mediaBox: &rect, nil) else { throw failed }
+    var index = 0
+    while index < content.length {
+        let frame = CTFramesetterCreateFrame(framesetter, CFRange(location: index, length: 0), path, nil)
+        let length = CTFrameGetVisibleStringRange(frame).length
+        guard length > 0 else { throw failed }
+        ctx.beginPDFPage(nil)
+        ctx.textMatrix = .identity
+        CTFrameDraw(frame, ctx)
+        ctx.endPDFPage()
+        index += length
+    }
+    ctx.closePDF()
+    guard let result = PDFDocument(data: data as Data) else { throw failed }
+    return result
+}
+
+struct TaskFile: Codable {
+    struct Item: Codable {
+        let path: String
+        let range: String
+        let copies: Int
+        let included: Bool
+    }
+    let version: Int
+    let layout: String
+    let items: [Item]
+
+    static func save(_ files: [QueueFile], layout: LayoutMode) throws {
+        let panel = NSSavePanel()
+        panel.allowedContentTypes = [.json]
+        panel.nameFieldStringValue = "NightPrint.queue.json"
+        panel.message = "只保存本机文件路径、份数、选页和排版，请保留原件。"
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        let task = TaskFile(version: 1, layout: layout.rawValue, items: files.map {
+            Item(path: $0.url.path, range: $0.range, copies: $0.copies, included: $0.included)
+        })
+        try JSONEncoder().encode(task).write(to: url, options: .atomic)
+    }
+
+    static func open() throws -> ([QueueFile], LayoutMode)? {
+        let panel = NSOpenPanel()
+        panel.allowedContentTypes = [.json]
+        panel.message = "打开后将读取记录中的文件并替换当前队列。请先保存当前队列，仅打开可信任务。"
+        guard panel.runModal() == .OK, let url = panel.url else { return nil }
+        let task = try JSONDecoder().decode(TaskFile.self, from: Data(contentsOf: url))
+        guard task.version == 1, let mode = LayoutMode(rawValue: task.layout), !task.items.isEmpty else {
+            throw PrintIssue("不支持的队列格式。")
+        }
+        var files = [QueueFile]()
+        for item in task.items {
+            let path = URL(fileURLWithPath: item.path)
+            guard item.path.hasPrefix("/"), printSource(path), (1...99).contains(item.copies) else {
+                throw PrintIssue("文件缺失或参数有误，已保留原队列。\n\(item.path)")
+            }
+            var file = try QueueFile(path)
+            file.range = item.range
+            file.copies = item.copies
+            file.included = item.included
+            files.append(file)
+        }
+        return (files, mode)
+    }
+}

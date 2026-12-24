@@ -4,11 +4,15 @@ import UniformTypeIdentifiers
 
 @main
 struct NightPrintApp: App {
+    @StateObject private var watcher = FolderWatch()
     var body: some Scene {
         Window("NightPrint", id: "queue") {
-            Workspace().frame(minWidth: 930, minHeight: 575)
+            Workspace(watcher: watcher).frame(minWidth: 1000, minHeight: 575)
         }
         .defaultSize(width: 1160, height: 735)
+        MenuBarExtra("NightPrint", systemImage: watcher.pending.isEmpty ? "printer" : "printer.fill.badge.ellipsis") {
+            TrayMenu(watcher: watcher)
+        }
     }
 }
 
@@ -31,6 +35,13 @@ struct DocumentPreview: NSViewRepresentable {
 }
 
 struct Workspace: View {
+    @ObservedObject var watcher: FolderWatch
+    @StateObject private var history = History()
+    @State private var showHistory = false
+    @State private var showOCR = false
+    @State private var layout = LayoutMode.original
+    @AppStorage("savePrintHistory") private var saveHistory = true
+    @State private var query = ""
     @State private var files = [QueueFile]()
     @State private var selected: UUID?
     @State private var message: String?
@@ -44,7 +55,7 @@ struct Workspace: View {
 
     private func add(_ urls: [URL]) {
         var errors = [String]()
-        for url in urls {
+        for url in expandFolders(urls) {
             let resolved = url.standardizedFileURL.resolvingSymlinksInPath()
             if let existing = files.first(where: { $0.url == resolved }) {
                 selected = existing.id
@@ -61,11 +72,12 @@ struct Workspace: View {
         }
     }
 
-    private func chooseFiles() {
+    private func chooseFiles(folder: Bool = false) {
         let panel = NSOpenPanel()
         panel.allowsMultipleSelection = true
-        panel.canChooseDirectories = false
-        panel.allowedContentTypes = [.pdf, .png, .jpeg, .heic]
+        panel.canChooseDirectories = folder
+        panel.canChooseFiles = !folder
+        if !folder { panel.allowedContentTypes = [.pdf, .png, .jpeg, .heic, .plainText, .rtf] }
         panel.prompt = "添加到队列"
         if panel.runModal() == .OK { add(panel.urls) }
     }
@@ -103,8 +115,12 @@ struct Workspace: View {
         }.keyboardShortcut("s")
         Button {
             perform {
-                let job = try printOperation(for: document())
-                _ = job.run()
+                let pdf = try document()
+                let job = try printOperation(for: pdf)
+                if job.run() && saveHistory {
+                    let names = files.filter { $0.included }.map(\.name)
+                    history.add(names.count == 1 ? names[0] : "\(names.first ?? "NightPrint") 等 \(names.count) 个文件", pages: pdf.pageCount)
+                }
             }
         } label: {
             Label("打印…", systemImage: "printer.fill")
@@ -147,6 +163,25 @@ struct Workspace: View {
                 Text("文件队列").font(.headline)
                 Text("\(files.count)").monospacedDigit().foregroundStyle(.secondary)
                 Spacer()
+                Menu {
+                    Button("添加文件夹…") { chooseFiles(folder: true) }
+                    Button("全部勾选") { for i in files.indices { files[i].included = true } }
+                    Button("全部取消") { for i in files.indices { files[i].included = false } }
+                    Button("按文件名排序") { files.sort { $0.name.localizedStandardCompare($1.name) == .orderedAscending } }
+                    Button("倒序排列") { files.reverse() }
+                    Divider()
+                    Button("保存队列…") { perform { try TaskFile.save(files, layout: layout) } }.disabled(files.isEmpty)
+                    Button("打开队列…") {
+                        perform {
+                            if let task = try TaskFile.open() {
+                                files = task.0
+                                selected = files.first?.id
+                                layout = task.1
+                                query = ""
+                            }
+                        }
+                    }
+                } label: { Image(systemName: "ellipsis.circle") }.fixedSize().help("队列工具")
                 Button("清空") { confirmClear = true }.disabled(files.isEmpty)
                 Button { chooseFiles() } label: { Label("添加文件", systemImage: "plus") }.keyboardShortcut("o")
             }.padding()
@@ -155,13 +190,17 @@ struct Workspace: View {
                 VStack(spacing: 14) {
                     Image(systemName: "tray.and.arrow.down").font(.system(size: 38)).foregroundStyle(Color.accentColor)
                     Text("将文件拖到这里").font(.title3.bold())
-                    Text("PDF、JPEG、PNG 或 HEIC").foregroundStyle(.secondary)
+                    Text("PDF、图片、文本或文件夹").foregroundStyle(.secondary)
                     Button("选择文件…") { chooseFiles() }
                 }.frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
+                TextField("搜索文件名 · 隐藏的勾选项仍会打印", text: $query)
+                    .textFieldStyle(.roundedBorder).padding(.horizontal, 12).padding(.top, 8)
                 ScrollView {
                     LazyVStack(spacing: 8) {
-                        ForEach($files) { file in row(file) }
+                        ForEach($files) { file in
+                            if query.isEmpty || file.wrappedValue.name.localizedCaseInsensitiveContains(query) { row(file) }
+                        }
                     }.padding(12)
                 }
             }
@@ -175,6 +214,7 @@ struct Workspace: View {
                 Text("原件预览").font(.headline)
                 Spacer()
                 Text(selectedFile?.name ?? "").lineLimit(1).truncationMode(.middle).foregroundStyle(.secondary)
+                Button("离线 OCR") { showOCR = true }.disabled(selectedFile == nil)
             }.padding()
             Divider()
             if let file = selectedFile {
@@ -191,10 +231,15 @@ struct Workspace: View {
         return HStack(spacing: 14) {
             switch plan {
             case .success(let batch):
-                Text("已选 \(batch.entries.count) 个文件 · 共 \(batch.pageCount) 页").fontWeight(.medium).monospacedDigit()
+                let hidden = batch.entries.filter { !query.isEmpty && !$0.file.name.localizedCaseInsensitiveContains(query) }.count
+                Text("已选 \(batch.entries.count) 个文件 · 输出 \((batch.pageCount + layout.slots - 1) / layout.slots) 页").fontWeight(.medium).monospacedDigit()
+                if hidden > 0 { Text("含隐藏的 \(hidden) 项").foregroundStyle(.orange) }
                 Spacer()
-                Button("整批预览") { perform { preview = try batch.compose() } }
-                actions { try batch.compose() }
+                Picker("排版", selection: $layout) {
+                    ForEach(LayoutMode.allCases, id: \.self) { item in Text(item.rawValue).tag(item) }
+                }.fixedSize()
+                Button("整批预览") { perform { preview = try layout.render(batch.compose()) } }
+                actions { try layout.render(batch.compose()) }
             case .failure(let error):
                 Text(files.isEmpty ? "添加文件后可预览、导出或打印" : error.localizedDescription)
                     .foregroundStyle(files.contains(where: { $0.included }) ? Color.orange : Color.secondary)
@@ -208,6 +253,31 @@ struct Workspace: View {
 
     var body: some View {
         VStack(spacing: 0) {
+            HStack(spacing: 14) {
+                Label("批量打印", systemImage: "printer.fill").font(.headline).foregroundStyle(Color.accentColor)
+                Button("打印历史") { showHistory = true }
+                Menu("文件夹监视") {
+                    Button("选择监视文件夹…") { watcher.choose() }
+                    if let folder = watcher.folder {
+                        Text(folder.path)
+                        Button("停止监视") { watcher.stop() }
+                    }
+                }.fixedSize()
+                if let folder = watcher.folder {
+                    Label(folder.lastPathComponent, systemImage: "eye").help(folder.path)
+                }
+                Spacer()
+                Button("收起到菜单栏") { NSApp.hide(nil) }
+                Menu {
+                    Toggle("保存打印历史", isOn: $saveHistory)
+                    Button("关于 NightPrint") { NSApp.orderFrontStandardAboutPanel(nil) }
+                } label: { Image(systemName: "gearshape") }.fixedSize()
+            }.buttonStyle(.borderless).padding(.horizontal).padding(.vertical, 10)
+            Divider()
+            if !watcher.pending.isEmpty {
+                WatchSelection(watcher: watcher) { urls in query = ""; add(urls) }
+                Divider()
+            }
             HSplitView { queue; detail }
             Divider()
             footer
@@ -219,6 +289,11 @@ struct Workspace: View {
             return true
         } isTargeted: { dropping = $0 }
         .onOpenURL { url in if preview == nil { add([url]) } }
+        .onChange(of: watcher.failure) { failure in if let failure { message = failure } }
+        .sheet(isPresented: $showHistory) { HistoryView(history: history) }
+        .sheet(isPresented: $showOCR) {
+            if let file = selectedFile { OCRView(document: file.source) }
+        }
         .confirmationDialog("清空队列？原文件将保留。", isPresented: $confirmClear, titleVisibility: .visible) {
             Button("清空队列", role: .destructive) { files.removeAll(); selected = nil }
             Button("取消", role: .cancel) {}
