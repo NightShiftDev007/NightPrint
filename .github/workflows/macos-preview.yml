@@ -33,7 +33,7 @@ jobs:
           printf 'int main(void){return 0;}\n' | xcrun clang -x c - -o "$app/Contents/MacOS/NightPrint"
           codesign --force --sign - "$app"
           bash -x macOS/Installer/package.sh "$app" "$tmp/layout.dmg" 2>&1 | tee "$tmp/layout.log" || {
-            tail -22 "$tmp/layout.log" | while IFS= read -r line; do echo "::error::$line"; done
+            grep -v '^+ ' "$tmp/layout.log" | tail -9 | while IFS= read -r line; do echo "::error::$line"; done
             exit 1
           }
       - name: Test and build universal app
@@ -43,7 +43,7 @@ jobs:
         run: |
           set -o pipefail
           bash macOS/build.sh --ci 2>&1 | tee "$RUNNER_TEMP/build.log" || {
-            tail -15 "$RUNNER_TEMP/build.log" | while IFS= read -r line; do
+            tail -9 "$RUNNER_TEMP/build.log" | while IFS= read -r line; do
               echo "::error::$line"
             done
             exit 1
