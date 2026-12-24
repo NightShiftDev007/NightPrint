@@ -70,6 +70,7 @@ struct StudioView: View {
     @State private var output: PDFDocument?
     @State private var error: String?
     @State private var status: String?
+    @State private var zoom = 1.0
     @Environment(\.dismiss) private var dismiss
     init(input: StudioInput, save: @escaping (PDFDocument) throws -> Void, send: @escaping (PDFDocument) throws -> Void) {
         self.input = input
@@ -88,6 +89,9 @@ struct StudioView: View {
                 Spacer()
                 if let current {
                     Text("输出 \(current.pageCount) 页")
+                    if current.pageCount == 1 {
+                        Button(zoom == 1 ? "放大" : "适合窗口") { zoom = zoom == 1 ? 2 : 1 }
+                    }
                     Button("导出 PDF") { do { try save(current) } catch { self.error = error.localizedDescription } }
                     Button("打印…") { do { try send(current) } catch { self.error = error.localizedDescription } }
                         .buttonStyle(.borderedProminent)
@@ -103,7 +107,12 @@ struct StudioView: View {
                 Divider()
                 ZStack {
                     Color(nsColor:.underPageBackgroundColor)
-                    if let current { DocumentPreview(document:current).testPoint("rendered") }
+                    if let current {
+                        Group {
+                            if current.pageCount == 1 { PaperProof(document:current,zoom:$zoom) }
+                            else { DocumentPreview(document:current) }
+                        }.testPoint("rendered")
+                    }
                     else if let status { Text(status).foregroundStyle(.orange) }
                     else { ProgressView() }
                 }

@@ -70,6 +70,16 @@ extension Check {
         func snapshot(_ name:String) throws {
             guard let view = win.contentView, let bitmap = view.bitmapImageRepForCachingDisplay(in:view.bounds) else { return }
             view.cacheDisplay(in:view.bounds,to:bitmap)
+            if name == "grid" || name == "queue" {
+                var blue = 0
+                for x in stride(from: Int(Double(bitmap.pixelsWide)*0.56),to:bitmap.pixelsWide,by:5) {
+                    for y in stride(from:bitmap.pixelsHigh/4,to:bitmap.pixelsHigh*3/4,by:5) {
+                        if let color = bitmap.colorAt(x:x,y:y)?.usingColorSpace(.sRGB),
+                           color.blueComponent - color.redComponent > 0.25 { blue += 1 }
+                    }
+                }
+                try check(blue > 50,"nonempty blue test artwork in \(name) preview")
+            }
             let folder = URL(fileURLWithPath:"artifacts/screens",isDirectory:true)
             try FileManager.default.createDirectory(at:folder,withIntermediateDirectories:true)
             try bitmap.representation(using:.png,properties:[:])?.write(to:folder.appendingPathComponent(name+".png"))

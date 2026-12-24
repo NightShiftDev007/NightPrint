@@ -145,6 +145,30 @@ private struct Reader: NSViewRepresentable {
     func updateNSView(_ nsView:PDFView,context:Context) {}
 }
 
+// Render static proofs directly from the same output PDF used by save and print.
+// Interactive multi-page reading stays in PDFKit.
+struct PaperProof: View {
+    let document: PDFDocument
+    @Binding var zoom: Double
+    @State private var image: NSImage?
+    var body: some View {
+        GeometryReader { proxy in
+            ZStack {
+                Color(nsColor:.underPageBackgroundColor)
+                if let image {
+                    ScrollView([.horizontal,.vertical]) {
+                        Image(nsImage:image).resizable().scaledToFit()
+                            .frame(width:max(1,proxy.size.width-24)*zoom,height:max(1,proxy.size.height-24)*zoom)
+                            .padding(12)
+                    }
+                } else { ProgressView() }
+            }
+        }.task(id:ObjectIdentifier(document)) {
+            image = document.page(at:0)?.thumbnail(of:CGSize(width:1800,height:1800),for:.cropBox)
+        }
+    }
+}
+
 struct PreviewPane: View {
     let file: QueueFile
     let select: () -> Void
@@ -152,22 +176,26 @@ struct PreviewPane: View {
     @State private var reader = PDFView()
     @State private var page = 0
     @State private var scale = 1.0
+    private var still: Bool { ["png","jpg","jpeg","heic"].contains(file.url.pathExtension.lowercased()) }
     var body: some View {
         VStack(spacing:0) {
             HStack {
                 Text(file.name).lineLimit(1).truncationMode(.middle)
                 Spacer()
-                Button { reader.zoomOut(nil) } label: { Image(systemName:"minus") }
+                Button { if still { scale = max(1,scale/1.25) } else { reader.zoomOut(nil) } } label: { Image(systemName:"minus") }
                 Text("\(Int(scale*100))%").monospacedDigit()
-                Button { reader.zoomIn(nil) } label: { Image(systemName:"plus") }
-                Button { reader.autoScales = true } label: { Image(systemName:"arrow.up.left.and.arrow.down.right") }.help("适合窗口")
+                Button { if still { scale = min(6,scale*1.25) } else { reader.zoomIn(nil) } } label: { Image(systemName:"plus") }
+                Button { if still { scale = 1 } else { reader.autoScales = true } } label: { Image(systemName:"arrow.up.left.and.arrow.down.right") }.help("适合窗口")
                 Button(action:rotate) { Image(systemName:"rotate.right") }.help("旋转输出，原件保持不变")
             }.padding(10).buttonStyle(.borderless)
-            Reader(view:reader, document:file.source)
+            if still { PaperProof(document:file.source,zoom:$scale) }
+            else {
+                Reader(view:reader, document:file.source)
                 .onReceive(NotificationCenter.default.publisher(for:.PDFViewPageChanged,object:reader)) { _ in
                     if let p = reader.currentPage { page = file.source.index(for:p) }
                 }
                 .onReceive(NotificationCenter.default.publisher(for:.PDFViewScaleChanged,object:reader)) { _ in scale = reader.scaleFactor }
+            }
             HStack {
                 Button("选页",action:select)
                 Spacer()
