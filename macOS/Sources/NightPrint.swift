@@ -5,14 +5,15 @@ import UniformTypeIdentifiers
 @main
 struct NightPrintApp: App {
     @StateObject private var watcher = FolderWatch()
+    @StateObject private var history = History()
     var body: some Scene {
         Window("NightPrint", id: "queue") {
-            Workspace(watcher: watcher).frame(minWidth: 1000, minHeight: 575)
+            Workspace(watcher: watcher, history: history).frame(minWidth: 1000, minHeight: 575)
         }
         .defaultSize(width: 1160, height: 735)
         MenuBarExtra("NightPrint", systemImage: watcher.pending.isEmpty ? "printer" : "tray.full.fill") {
-            TrayMenu(watcher: watcher)
-        }
+            TrayMenu(watcher: watcher, history: history)
+        }.menuBarExtraStyle(.window)
     }
 }
 
@@ -36,7 +37,7 @@ struct DocumentPreview: NSViewRepresentable {
 
 struct Workspace: View {
     @ObservedObject var watcher: FolderWatch
-    @StateObject private var history = History()
+    let history: History
     @State private var showHistory = false
     @State private var showOCR = false
     @State private var layout = LayoutMode.original
@@ -52,14 +53,28 @@ struct Workspace: View {
     @State private var showTemplates = false
     @State private var toolbox: ToolboxInput?
     @State private var picking: QueueFile?
+    @State private var waiting = [URL]()
+    @State private var removed: (file: QueueFile, index: Int)?
+
+    private var canImport: Bool {
+        !importing && !waiting.isEmpty && preview == nil && toolbox == nil && picking == nil
+            && !showHistory && !showTemplates && !showOCR && !confirmClear && message == nil
+    }
 
     private var selectedFile: QueueFile? {
         files.first { $0.id == selected }
     }
 
     private func add(_ urls: [URL]) {
-        guard !importing else { return }
+        waiting.append(contentsOf: urls.filter(\.isFileURL))
+    }
+
+    private func drainImports() {
+        guard canImport else { return }
+        let urls = waiting
+        waiting.removeAll()
         importing = true
+        query = ""
         Task { @MainActor in
             defer { importing = false }
             await enqueue(urls)
@@ -107,8 +122,21 @@ struct Workspace: View {
 
     private func remove(_ id: UUID) {
         guard let index = files.firstIndex(where: { $0.id == id }) else { return }
-        files.remove(at: index)
+        removed = (files.remove(at: index), index)
         if selected == id { selected = files.isEmpty ? nil : files[min(index, files.count - 1)].id }
+        if files.isEmpty { query = "" }
+    }
+
+    private func undoRemove() {
+        guard let removed else { return }
+        if let existing = files.first(where: { $0.url == removed.file.url }) {
+            selected = existing.id
+        } else {
+            files.insert(removed.file, at: min(files.count, removed.index))
+            selected = removed.file.id
+        }
+        query = ""
+        self.removed = nil
     }
 
     private func perform(_ work: () throws -> Void) {
@@ -228,6 +256,11 @@ struct Workspace: View {
                 Spacer()
                 Menu {
                     Button("添加文件夹…") { chooseFiles(folder: true) }
+                    Button("粘贴访达中的文件") {
+                        let urls = NSPasteboard.general.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL]
+                        if let urls, !urls.isEmpty { add(urls) }
+                        else { message = "请先在访达中复制文件或文件夹。" }
+                    }
                     Button("全部勾选") { for i in files.indices { files[i].included = true } }
                     Button("全部取消") { for i in files.indices { files[i].included = false } }
                     Button("按文件名排序") { files.sort { $0.name.localizedStandardCompare($1.name) == .orderedAscending } }
@@ -243,6 +276,7 @@ struct Workspace: View {
                             defer { importing = false }
                             do {
                                 let task = try await TaskFile.open(url)
+                                removed = nil
                                 files = task.0
                                 selected = files.first?.id
                                 layout = task.1
@@ -255,6 +289,19 @@ struct Workspace: View {
                 Button { chooseFiles() } label: { Label("添加文件", systemImage: "plus") }.keyboardShortcut("o")
             }.padding()
             Divider()
+            if let removed {
+                HStack {
+                    Text("已移出 \(removed.file.name)").lineLimit(1).truncationMode(.middle)
+                    Spacer()
+                    Button("撤销移除") { undoRemove() }
+                }
+                .padding(10)
+                .background(Color.accentColor.opacity(0.07))
+                .task(id: removed.file.id) {
+                    do { try await Task.sleep(nanoseconds: 10_000_000_000) } catch { return }
+                    if self.removed?.file.id == removed.file.id { self.removed = nil }
+                }
+            }
             if files.isEmpty {
                 VStack(spacing: 14) {
                     Image(systemName: "tray.and.arrow.down").font(.system(size: 38)).foregroundStyle(Color.accentColor)
@@ -366,7 +413,18 @@ struct Workspace: View {
             add(urls)
             return true
         } isTargeted: { dropping = $0 }
-        .onOpenURL { url in if preview == nil { add([url]) } }
+        .onOpenURL { url in add([url]) }
+        .task(id: watcher.delivery) {
+            guard !watcher.delivery.isEmpty else { return }
+            add(watcher.delivery)
+            watcher.delivery.removeAll()
+        }
+        .task(id: canImport) {
+            guard canImport else { return }
+            // 访达多选时会逐个交付 URL。先合并同批请求，当前导入完成后再处理后续请求。
+            do { try await Task.sleep(nanoseconds: 100_000_000) } catch { return }
+            drainImports()
+        }
         .onChange(of: watcher.failure) { failure in if let failure { message = failure } }
         .sheet(item: $toolbox) { input in
             ToolboxView(input: input, save: save, submit: submit)
@@ -390,7 +448,7 @@ struct Workspace: View {
             if let file = selectedFile { OCRView(document: file.source, sources: files.map(\.url)) }
         }
         .confirmationDialog("清空队列？原文件将保留。", isPresented: $confirmClear, titleVisibility: .visible) {
-            Button("清空队列", role: .destructive) { files.removeAll(); selected = nil }
+            Button("清空队列", role: .destructive) { files.removeAll(); selected = nil; removed = nil; query = "" }
             Button("取消", role: .cancel) {}
         }
         .sheet(isPresented: Binding(get: { preview != nil }, set: { if !$0 { preview = nil } })) {

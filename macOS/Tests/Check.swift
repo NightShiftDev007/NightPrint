@@ -74,6 +74,27 @@ struct Check {
         watch.stop()
         try check(try QueueFile(txt).source.pageCount > 1, "plain text pagination")
         try check(expandFolders([dir]).count == 4, "folder import")
+        let incoming = dir.appendingPathComponent("incoming")
+        try FileManager.default.createDirectory(at: incoming, withIntermediateDirectories: false)
+        watch.start(incoming)
+        let newPDF = incoming.appendingPathComponent("1.pdf")
+        let newText = incoming.appendingPathComponent("2.txt")
+        try FileManager.default.copyItem(at: url, to: newPDF)
+        try "one page".write(to: newText, atomically: true, encoding: .utf8)
+        watch.scan()
+        watch.scan()
+        try check(watch.chosen.count == 2 && watch.pageCounts.values.reduce(0, +) == 5, "menu batch counts")
+        watch.selected = [watch.pending[0]]
+        try check(try watch.prepare(watch.chosen).pageCount == 4, "menu prints only checked arrivals")
+        watch.finish(watch.chosen)
+        try check(watch.pending.count == 1 && watch.selected.isEmpty, "unchecked arrivals stay pending")
+        try "changed content".write(to: newText, atomically: true, encoding: .utf8)
+        try reject("changed file cannot be submitted") { _ = try watch.prepare(watch.pending) }
+        watch.scan()
+        try check(watch.pending.isEmpty, "changed file must stabilize again")
+        watch.scan()
+        try check(watch.pending.count == 1, "stable replacement reappears once")
+        watch.stop()
         let textDocument = try QueueFile(txt).source
         let textPage = textDocument.page(at: 0)!
         let bitmap = textPage.thumbnail(of: CGSize(width: 1200, height: 1700), for: .cropBox)

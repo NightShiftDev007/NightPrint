@@ -11,5 +11,25 @@
   <key>CFBundleVersion</key><string>2</string>
   <key>LSMinimumSystemVersion</key><string>13.0</string>
   <key>NSHighResolutionCapable</key><true/>
+  <key>CFBundleDocumentTypes</key>
+  <array>
+    <dict>
+      <key>CFBundleTypeName</key><string>NightPrint 可打印文件</string>
+      <key>CFBundleTypeRole</key><string>Viewer</string>
+      <key>LSHandlerRank</key><string>Alternate</string>
+      <key>LSItemContentTypes</key>
+      <array>
+        <string>com.adobe.pdf</string>
+        <string>public.png</string>
+        <string>public.jpeg</string>
+        <string>public.heic</string>
+        <string>public.plain-text</string>
+        <string>public.rtf</string>
+        <string>org.openxmlformats.wordprocessingml.document</string>
+        <string>org.openxmlformats.spreadsheetml.sheet</string>
+        <string>org.openxmlformats.presentationml.presentation</string>
+      </array>
+    </dict>
+  </array>
   <key>NSHumanReadableCopyright</key><string>NightPrint · NightShiftDev007 · 基于 PrintPile 二次开发，界面灵感来自 Argus · GPLv3</string>
 </dict></plist>
