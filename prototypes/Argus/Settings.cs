@@ -75,7 +75,7 @@ public partial class Desk
         Card("\uE790", "外观与语言", "主题 深色 浅色 跟随系统 颜色 中文 English language theme " +
             string.Join(" ", ThemeService.Builtin.Select(t => t.Name)), Swatches(),
             SettingRow("界面语言", null, language),
-            SettingRow("窗口置顶","让夜印保持在其他普通窗口上方",Toggle(preferences.AlwaysOnTop,v=>{preferences.AlwaysOnTop=v;Topmost=v;})),
+            SettingRow("窗口置顶","让 NightPrint 保持在其他普通窗口上方",Toggle(preferences.AlwaysOnTop,v=>{preferences.AlwaysOnTop=v;Topmost=v;})),
             SettingRow("界面动画","页面切换、弹窗和预览过渡",Toggle(preferences.Animations,v=>preferences.Animations=v)));
 
         string[] closeOptions = { "每次询问", "最小化到托盘", "退出程序" };
@@ -86,7 +86,7 @@ public partial class Desk
             DrawSection();
         });
         Card("\uE7E8", "启动与关闭", "登录 Windows 开机自启动 最小化 托盘 退出 每次询问 startup tray close",
-            SettingRow("开机自启动", "登录 Windows 后启动夜印", Switch(StartsWithWindows(), ChangeStartup)),
+            SettingRow("开机自启动", "登录 Windows 后启动 NightPrint", Switch(StartsWithWindows(), ChangeStartup)),
             SettingRow("登录后启动到托盘","仅在开机自启动时隐藏主窗口",Toggle(preferences.StartInTray,v=>preferences.StartInTray=v)),
             SettingRow("打印状态提醒","显示设备报告的完成、离线和异常信息",Toggle(preferences.Notifications,v=>preferences.Notifications=v)),
             SettingRow("关闭窗口时", null, close));
@@ -135,7 +135,7 @@ public partial class Desk
         var route=Line(ActionButton("选择类型",()=>PrintVerbSettings(true)),Switch(routed,PrintVerbSettings));
         Card("\uE8A7", "Windows 集成", "右键 系统打印 接管 资源管理器 context menu print",
             SettingRow("接管系统右键「打印」", "所选文件类型改为加入本机队列，关闭可恢复",route),
-            SettingRow("加入夜印打印队列", "独立的右键菜单，不改变原打印命令",ActionButton("管理",MenuSettings)));
+            SettingRow("加入 NightPrint 打印队列", "独立的右键菜单，不改变原打印命令",ActionButton("管理",MenuSettings)));
 
         Card("\uE8A9", "打印设置", "监视文件夹 自动打印 版面体检 小册子 多版 高级 watch",
             SettingRow("高级打印", "缩放、纸盒、奇偶页、多版和小册子", ActionButton("调整参数", () => Navigate(Section.Advanced), "\uE76C")),
@@ -144,10 +144,10 @@ public partial class Desk
         Card("\uE8B5","导入与导出","偏好备份 迁移 恢复配置 backup",
             SettingRow("导出偏好设置","包含外观、语言、启动到托盘、关闭行为和通知。不会导出文档、路径、权限或历史。",ActionButton("导出 JSON",ExportOptions)),
             SettingRow("导入偏好设置","不会修改 AI 访问、管理员权限、开机启动、打印关联或存储位置。",ActionButton("导入 JSON",ImportOptions)));
-        Card("\uE946", "关于夜印", "版本 许可 开源 日志 更新 反馈 about logs update",
+        Card("\uE946", "关于 NightPrint", "版本 许可 开源 日志 更新 反馈 about logs update",
             SettingRow("检查更新","在 GitHub 查看当前发行版本",ActionButton("查看发布页",()=>OpenLocal(ProjectUrl+"/releases/latest"))),
             SettingRow("本机日志", "排查转换和打印失败", ActionButton("打开日志目录", () => OpenLocal(AppPaths.LogsDir))),
-            SettingRow("夜印 NightPrint  " + EditionVersion, "基于 PrintPile 二次开发  ·  GNU GPLv3", Line(ActionButton("开源许可", () =>
+            SettingRow("NightPrint  " + EditionVersion, "基于 PrintPile 二次开发  ·  GNU GPLv3", Line(ActionButton("开源许可", () =>
                 OpenLocal(System.IO.Path.Combine(Environment.SystemDirectory, "notepad.exe"), System.IO.Path.Combine(AppContext.BaseDirectory, "LICENSE"))), ActionButton("关于", () => Navigate(Section.About)))));
         if(content.Children.Count==0)
             scroll.Content=EmptyPage("\uE721",Local("未找到相关设置"),Local("换个关键词试试"),Local("清除搜索"),Query.Clear);

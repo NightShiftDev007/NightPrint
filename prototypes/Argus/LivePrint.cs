@@ -43,7 +43,7 @@ public partial class Desk
         }
         ResetHistory();
         SyncWatch();
-        if (section != Section.Settings) Title = live ? "夜印 NightPrint · 本机打印" : "夜印 NightPrint · 演示队列";
+        if (section != Section.Settings) Title = live ? "NightPrint · 本机打印" : "NightPrint · 演示队列";
         current = docs.FirstOrDefault();
         if (focus) ToggleFocus();
         zoom = 0;

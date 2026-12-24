@@ -89,7 +89,7 @@ public partial class Desk
             Close();
         }
         catch(System.ComponentModel.Win32Exception ex) when(ex.NativeErrorCode==1223)
-        { Message("已取消授权","夜印将继续以普通权限运行。"); }
+        { Message("已取消授权","NightPrint 将继续以普通权限运行。"); }
         catch(Exception ex){Message("无法重新启动",ex.Message);}
     }
 
@@ -113,7 +113,7 @@ public partial class Desk
     void SetupScreen()
     {
         var w=wizard;
-        OpenDialog(preferences.SetupDone?"夜印设置向导":"欢迎使用夜印 NightPrint",700);
+        OpenDialog(preferences.SetupDone?"NightPrint 设置向导":"欢迎使用 NightPrint",700);
         DialogHeader.Children[0].Visibility=Visibility.Collapsed;
         var steps=new System.Windows.Controls.Primitives.UniformGrid {Rows=1,Margin=new Thickness(0,0,0,14)};
         var names=new[]{"系统集成","保存位置","AI 访问"};
@@ -152,7 +152,7 @@ public partial class Desk
                 ContentStack.Children.Add(choices);
                 Note("共享同一关联的类型会一起生效。其他调用系统打印命令的程序也可能受影响，关闭时恢复。");
             }
-            Row("开机自启动","登录 Windows 后以普通权限启动夜印。",Toggle(w.Startup,v=>w.Startup=v));
+            Row("开机自启动","登录 Windows 后以普通权限启动 NightPrint。",Toggle(w.Startup,v=>w.Startup=v));
             bool admin=IsAdmin();
             var elevate=Toggle(admin||w.Admin,v=>w.Admin=v);
             elevate.IsEnabled=!admin;
@@ -160,13 +160,13 @@ public partial class Desk
         }
         if(w.Step==1)
         {
-            Note("只需选择一个保存位置，夜印自动分类管理应用数据、打印历史、PDF 输出、日志和缓存。");
+            Note("只需选择一个保存位置，NightPrint 自动分类管理应用数据、打印历史、PDF 输出、日志和缓存。");
             ContentStack.Children.Add(Box(StorageRow(w.Root,root=>{w.Root=root;SetupScreen();}),new Thickness(16),"Stripe"));
             Note("更改位置时仅复制缺失的数据和历史，已有 PDF 留在原处。");
         }
         if(w.Step==2)
         {
-            Note("允许后，本机当前 Windows 用户下的 MCP 客户端可在夜印运行时读取统计。客户端如何转发信息取决于它自身的设置。");
+            Note("允许后，本机当前 Windows 用户下的 MCP 客户端可在 NightPrint 运行时读取统计。客户端如何转发信息取决于它自身的设置。");
             Row("允许 AI 客户端访问","仅提供队列数量和最近 30 天的历史、用量汇总。不提供文件名、正文或路径，不能操作打印机或修改设置。",Toggle(w.Ai,v=>w.Ai=v));
             Row("客户端配置","使用本地 stdio 连接。开启后可在设置里查看访问状态、复制配置或随时撤销。",ActionButton("复制配置",()=>CopyAi(McpConfig)));
             Note($"确认设置    右键接管 {(w.Print?w.Selected.Count+" 组":"关")}    自启动 {(w.Startup?"开":"关")}    权限 {(IsAdmin()?"管理员":w.Admin?"请求授权":"普通")}    AI {(w.Ai?"开":"关")}");

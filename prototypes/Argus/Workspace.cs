@@ -24,6 +24,9 @@ public partial class Desk
         var palette = ThemeService.Builtin[theme > 2 ? theme - 1 : light ? 0 : 1];
         ThemeService.ApplyTokens(palette);
         var app = Application.Current.Resources;
+        app["s.TrayTip"] = "NightPrint";
+        app["s.TrayOpen"] = Local("打开 NightPrint");
+        app["s.TrayExit"] = Local("退出程序");
         app["WindowBgBrush"] = B("Base");
         app["CardBgBrush"] = B("Surface");
         app["TextPrimaryBrush"] = B("Ink");
@@ -73,7 +76,7 @@ public partial class Desk
 
     void RenderAbout()
     {
-        var page = PageLayout("夜印 NightPrint", "v" + EditionVersion + "   ·   Windows x64   ·   GNU GPLv3",
+        var page = PageLayout("NightPrint", "v" + EditionVersion + "   ·   Windows x64   ·   GNU GPLv3",
             ActionButton("返回", BackFromTool, "\uE72B"), BrandMark(52));
         var panel = new StackPanel { Margin = new Thickness(24) };
         panel.Children.Add(T("项目来源", 18, "Ink", true));

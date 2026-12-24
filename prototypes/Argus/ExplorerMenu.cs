@@ -41,7 +41,7 @@ public partial class Desk
                 continue;
             }
             using var verb = Registry.CurrentUser.CreateSubKey(path);
-            verb.SetValue("", "加入夜印打印队列");
+            verb.SetValue("", "加入 NightPrint 打印队列");
             verb.SetValue("Icon", $"\"{DesktopPath}\",0");
             verb.SetValue("MultiSelectModel","Document");
             verb.SetValue("NeverDefault","");
@@ -106,7 +106,7 @@ public partial class Desk
         if (pendingPaths.Count == 0) return;
         if (section==Section.Studio)
         {
-            Title=$"夜印 NightPrint · 已接收 {pendingPaths.Count} 项，返回队列后添加";
+            Title=$"NightPrint · 已接收 {pendingPaths.Count} 项，返回队列后添加";
             StatusNotice($"右键已接收 {pendingPaths.Count} 项，返回队列后添加。");
         }
         receiveDelay.Stop();

@@ -1,14 +1,18 @@
-# <img src="prototypes/Argus/Assets/NightPrint.png" width="46" align="center" alt=""> 夜印 NightPrint
+# <img src="prototypes/Argus/Assets/NightPrint.png" width="46" align="center" alt=""> NightPrint
 
 把 PDF、Office 文档、图片和文本放进同一个队列，按顺序整套打印，或排在同一张纸上。打印前可逐张核对正反面，也能直接导出可搜索的 PDF。
 
-**[下载 v1.0.3 安装包（Windows x64）](https://github.com/NightShiftDev007/NightPrint/releases/download/v1.0.3/NightPrint-1.0.3-win-x64-Setup.exe)** · [正式发布与校验文件](https://github.com/NightShiftDev007/NightPrint/releases/tag/v1.0.3) · [图文指南](docs/README.md) · [完整手册](prototypes/Argus/README.md) · [更新日志](CHANGELOG.md)
+**[下载 v1.0.4 安装包（Windows x64）](https://github.com/NightShiftDev007/NightPrint/releases/download/v1.0.4/NightPrint-1.0.4-win-x64-Setup.exe)** · [正式发布与校验文件](https://github.com/NightShiftDev007/NightPrint/releases/tag/v1.0.4) · [图文指南](docs/README.md) · [完整手册](prototypes/Argus/README.md) · [更新日志](CHANGELOG.md)
 
-![夜印批量打印队列，左侧排列五份文档，右侧预览年度阅读报告](docs/screenshots/nightprint-queue.png)
+![NightPrint 批量打印队列，左侧排列五份文档，右侧预览年度阅读报告](docs/screenshots/nightprint-queue.png)
 
-夜印由 [NightShiftDev007](https://github.com/NightShiftDev007) 基于 [PrintPile](https://github.com/xmmtr/printpile) 二次开发，界面设计灵感来自 **Argus**。文档转换和 OCR 在本机完成。
+NightPrint 由 [NightShiftDev007](https://github.com/NightShiftDev007) 基于 [PrintPile](https://github.com/xmmtr/printpile) 二次开发，界面设计灵感来自 **Argus**。文档转换和 OCR 在本机完成。
 
-## v1.0.3 更新
+## v1.0.4 更新
+
+应用、托盘、右键菜单和安装程序统一使用 **NightPrint**。已有安装版可沿用原安装目录升级，设置、模板和打印历史继续保留。[查看升级说明](docs/README.md#安装与升级)
+
+## 文件夹监视与打印检查
 
 **文件夹监视**将同批文件合并到一个托盘提示，显示每份文件的页数和勾选总页数，整批共用一台打印机。普通文件和单工作表文件默认在 3 秒后打印。移入鼠标或操作提示即可停止倒计时。多工作表文件始终等你选表确认，也可以点「在主窗口打开」继续排版。[查看监视规则与选表流程](docs/settings.md#文件夹监视)
 
@@ -18,7 +22,7 @@
 
 ## 安装与第一次打印
 
-1. 在 Windows 10 或 11 x64 上运行安装包。它为当前用户安装，包含 .NET 8 桌面运行时和简体中文、英文离线 OCR 模型。可选桌面快捷方式和「加入夜印打印队列」右键菜单。安装包尚未签名，建议先[核对 SHA-256](docs/README.md#校验安装包)。
+1. 在 Windows 10 或 11 x64 上运行安装包。它为当前用户安装，包含 .NET 8 桌面运行时和简体中文、英文离线 OCR 模型。可选桌面快捷方式和「加入 NightPrint 打印队列」右键菜单。安装包尚未签名，建议先[核对 SHA-256](docs/README.md#校验安装包)。
 2. 首次启动时，选择「使用默认设置」即可开始。需要自定义时，按[设置向导](docs/settings.md#首次配置)选择系统集成、保存位置和 AI 访问。普通打印无需管理员权限。
 3. 将文件或文件夹拖入「批量打印」，核对勾选项、顺序、页码和份数。蓝色选中行用于编辑，**勾选框决定打印范围**。
 4. 在左下角选打印机，设置纸张、单双面和彩色模式。用「整批预览」核对顺序，再点「检查并打印」。点「确认打印」会向 Windows 提交真实任务。
@@ -49,7 +53,7 @@
 
 ## 从源码构建
 
-Windows x64 上安装 .NET 8 SDK，在仓库根目录运行以下命令。夜印桌面入口位于 `prototypes/Argus`。
+Windows x64 上安装 .NET 8 SDK，在仓库根目录运行以下命令。NightPrint 桌面入口位于 `prototypes/Argus`。
 
 ```powershell
 dotnet build prototypes/NightPrint.sln -c Release
@@ -61,6 +65,6 @@ dotnet publish prototypes/Argus/NightPrint.csproj -c Release -o artifacts/portab
 
 ## 项目来源与许可
 
-夜印基于 [xmmtr/printpile 1.2.2](https://github.com/xmmtr/printpile/tree/55567d789366c654268bce06b37192e23e9aa35b) 独立维护，保留上游提交历史和版权说明。夜印、PrintPile 和 Argus 各自独立，请使用本仓库的发布渠道更新夜印。
+NightPrint 基于 [xmmtr/printpile 1.2.2](https://github.com/xmmtr/printpile/tree/55567d789366c654268bce06b37192e23e9aa35b) 独立维护，保留上游提交历史和版权说明。NightPrint、PrintPile 和 Argus 各自独立，请使用本仓库的发布渠道更新 NightPrint。
 
 源代码沿用 [GNU GPLv3](LICENSE)。参阅[上游 NOTICE](BatchPrintCN-WPF/NOTICE)、[本版声明](packaging/NIGHTPRINT-NOTICE.txt)和 [OCR 组件说明](prototypes/Argus/tessdata/NOTICE.txt)。

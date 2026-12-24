@@ -1,4 +1,4 @@
-夜印 NightPrint
+NightPrint
 https://github.com/NightShiftDev007/NightPrint
 
 基于 PrintPile（https://github.com/xmmtr/printpile）二次开发。

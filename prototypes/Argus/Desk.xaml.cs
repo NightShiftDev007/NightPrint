@@ -59,7 +59,7 @@ public partial class Desk : Window
             if (!BatchPrintCN.SingleInstance.TryAcquire(path))
             {
                 if (incoming.Length > 0 && !ForwardFiles(incoming))
-                    MessageBox.Show("未能连接到正在运行的夜印。请将文件拖到队列。","夜印 NightPrint");
+                    MessageBox.Show("未能连接到正在运行的 NightPrint。请将文件拖到队列。","NightPrint");
                 BatchPrintCN.SingleInstance.NotifyExisting(path);
                 return;
             }

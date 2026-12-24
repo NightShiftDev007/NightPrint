@@ -178,7 +178,7 @@ public partial class Desk
             var records=DetectVerbs().ToArray();
             var options=new List<(CheckBox Check,Verb Entry)>();
             OpenDialog("接管系统右键「打印」",590);
-            Note("仅对所选关联组生效。点击「打印」会加入夜印本机队列，仍需确认打印。共用同一程序关联的扩展名会一起变化。");
+            Note("仅对所选关联组生效。点击「打印」会加入 NightPrint 本机队列，仍需确认打印。共用同一程序关联的扩展名会一起变化。");
             Note("不更改双击打开方式、默认打印机或应用内 Ctrl+P。调用系统 print 命令的其他程序也可能受影响。");
             bool first=ManagedVerbs().Length==0;
             foreach(var entry in records)
@@ -188,7 +188,7 @@ public partial class Desk
                 options.Add((check,entry));
                 ContentStack.Children.Add(check);
             }
-            Note(records.Length==0?"未检测到可接管的常规命令。可使用独立的「加入夜印打印队列」菜单。":
+            Note(records.Length==0?"未检测到可接管的常规命令。可使用独立的「加入 NightPrint 打印队列」菜单。":
                 "未列出的类型由系统或专用处理程序管理。关闭开关时会还原原命令，保留其他软件后续做的修改。");
             DialogFooter.Children.Add(ActionButton("取消",CloseDialog));
             if(records.Length>0)Finish("应用所选类型",()=>

@@ -153,7 +153,7 @@ public partial class Desk
                         (a.ValueKind!=JsonValueKind.Object || a.EnumerateObject().Any()))
                     {Error(-32602,"Unknown tool or unsupported arguments");continue;}
                     string text=RequestStats(tool,client);
-                    result=new {isError=text==null,content=new[]{new{type="text",text=text??"夜印未运行或未允许 AI 访问。"}}};
+                    result=new {isError=text==null,content=new[]{new{type="text",text=text??"NightPrint 未运行或未允许 AI 访问。"}}};
                 }
                 else {Error(-32601,"Method not found");continue;}
                 output.WriteLine(JsonSerializer.Serialize(new {jsonrpc="2.0",id,result}));

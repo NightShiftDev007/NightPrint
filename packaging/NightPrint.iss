@@ -1,4 +1,4 @@
-#define AppName "夜印 NightPrint"
+#define AppName "NightPrint"
 #define Exe "NightPrint.exe"
 #define Home "https://github.com/NightShiftDev007/NightPrint"
 [Setup]
@@ -11,9 +11,10 @@ AppSupportURL={#Home}/issues
 AppUpdatesURL={#Home}/releases
 VersionInfoVersion={#Version}.0
 VersionInfoCompany=NightShiftDev007
-VersionInfoDescription=夜印 NightPrint Windows x64
+VersionInfoDescription=NightPrint Windows x64
 DefaultDirName={localappdata}\Programs\NightPrint
 DefaultGroupName={#AppName}
+UsePreviousGroup=no
 PrivilegesRequired=lowest
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
@@ -43,7 +44,7 @@ zhcn.WelcomeLabel2=基于 PrintPile 二次开发，界面灵感来自 Argus。%n
 en.WelcomeLabel2=Based on PrintPile, with interface inspiration from Argus.%n%nIncludes .NET 8 and local Chinese and English OCR models. This installation is for your Windows account.
 
 [CustomMessages]
-zhcn.MenuTask=在资源管理器右键菜单中添加「加入夜印打印队列」
+zhcn.MenuTask=在资源管理器右键菜单中添加「加入 NightPrint 打印队列」
 en.MenuTask=Add NightPrint to the File Explorer context menu
 
 [Tasks]
@@ -65,3 +66,35 @@ Filename: "{app}\{#Exe}"; Description: "{cm:LaunchProgram,{#AppName}}"; Flags: n
 
 [UninstallRun]
 Filename: "{app}\{#Exe}"; Parameters: "--uninstall-integration"; RunOnceId: "RemoveNightPrintIntegration"; Flags: runhidden waituntilterminated skipifdoesntexist
+
+[Code]
+const
+  PreviousName = '夜印 NightPrint';
+
+// Upgrade only the old installer-created links pointing at this installation.
+procedure RetireOldLink(const ShortcutPath: String);
+var
+  Shell, Link: Variant;
+begin
+  if not FileExists(ShortcutPath) then Exit;
+  try
+    Shell := CreateOleObject('WScript.Shell');
+    Link := Shell.CreateShortcut(ShortcutPath);
+    if (CompareText(Link.TargetPath, ExpandConstant('{app}\{#Exe}')) = 0) and
+       (Link.Arguments = '') then
+      DeleteFile(ShortcutPath);
+  except
+    Log('Could not verify the previous shortcut. Leaving it unchanged.');
+  end;
+end;
+
+procedure CurStepChanged(CurStep: TSetupStep);
+var
+  OldGroup: String;
+begin
+  if CurStep <> ssPostInstall then Exit;
+  OldGroup := ExpandConstant('{userprograms}\') + PreviousName;
+  RetireOldLink(OldGroup + '\' + PreviousName + '.lnk');
+  RetireOldLink(ExpandConstant('{userdesktop}\') + PreviousName + '.lnk');
+  if DirExists(OldGroup) then RemoveDir(OldGroup);
+end;

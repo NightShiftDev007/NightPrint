@@ -61,7 +61,7 @@ public partial class Desk
         {
             this.desk = desk;
             english = desk.preferences.English;
-            Title = L("夜印 · 监视文件夹","NightPrint · Watched folder");
+            Title = L("NightPrint · 监视文件夹","NightPrint · Watched folder");
             ShowActivated = false;
             ShowInTaskbar = false;
             Topmost = true;
@@ -474,7 +474,7 @@ public partial class Desk
             string pages = pending ? L("计算中", "Counting…") : invalid ? L("请检查页数", "Check pages") : PageText(total);
             bool counting = Counting;
             bool partial = counting && n < rows.Count;
-            title.Text = english ? $"NightPrint  ·  {rows.Count} new file(s)" : $"夜印  ·  发现 {rows.Count} 个新文件";
+            title.Text = english ? $"NightPrint  ·  {rows.Count} new file(s)" : $"NightPrint  ·  发现 {rows.Count} 个新文件";
             hint.Visibility = loading ? Visibility.Visible : Visibility.Collapsed;
             bool picking = printerList != null;
             all.Visibility = !picking && (rows.Count > 1 || rows.Any(r => r.Sheets.Count > 0)) ? Visibility.Visible : Visibility.Collapsed;

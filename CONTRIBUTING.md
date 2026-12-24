@@ -1,4 +1,4 @@
-# 参与夜印 NightPrint
+# 参与 NightPrint
 
 [项目首页](README.md) · [图文指南](docs/README.md) · [安全反馈](SECURITY.md)
 
@@ -6,20 +6,20 @@
 
 先在 [Issues](https://github.com/NightShiftDev007/NightPrint/issues) 搜索相同现象。提交 [Bug 报告](https://github.com/NightShiftDev007/NightPrint/issues/new?template=bug_report.yml)时，请提供以下信息。
 
-- 在「设置 → 关于夜印」查看版本号，注明安装版或自行构建、Windows 10 / 11 版本和系统架构。
+- 在「设置 → 关于 NightPrint」查看版本号，注明安装版或自行构建、Windows 10 / 11 版本和系统架构。
 - 说明文件格式、页数、份数、选页和排版设置。设备相关问题请附打印机型号、驱动版本和系统队列状态。
 - 给出最短复现步骤、期望结果和实际结果。区分预览、直接导出 PDF、提交到 Windows 和实际出纸这几个环节。
-- 如需日志，通过「设置 → 关于夜印 → 打开日志目录」查找，只附故障时间附近的相关片段。请遮盖个人路径、文件内容、客户信息、打印机地址和凭据。
+- 如需日志，通过「设置 → 关于 NightPrint → 打开日志目录」查找，只附故障时间附近的相关片段。请遮盖个人路径、文件内容、客户信息、打印机地址和凭据。
 
 请使用自制示例文件复现问题。任务文件、历史 CSV 和截图都可能包含原文件路径或业务数据。安全漏洞请按[安全反馈](SECURITY.md)私下报告。
 
 ## 功能建议
 
-在[功能建议](https://github.com/NightShiftDev007/NightPrint/issues/new?template=feature_request.yml)中说明打印场景、文件规模、目前的操作、希望得到的结果以及可接受的替代方式。请区分系统右键打印、夜印队列和其他应用内的打印。批量上传、云端转换、捆绑推广和绕过许可证的需求不在项目范围内。
+在[功能建议](https://github.com/NightShiftDev007/NightPrint/issues/new?template=feature_request.yml)中说明打印场景、文件规模、目前的操作、希望得到的结果以及可接受的替代方式。请区分系统右键打印、NightPrint 队列和其他应用内的打印。批量上传、云端转换、捆绑推广和绕过许可证的需求不在项目范围内。
 
 ## 构建与验证
 
-在 Windows x64 上使用 .NET 8 SDK 和 PowerShell 7。夜印桌面工程在 `prototypes/Argus`，请从仓库根目录构建 `prototypes/NightPrint.sln`。部分文档转换还需本机 WPS 或 Microsoft Office。
+在 Windows x64 上使用 .NET 8 SDK 和 PowerShell 7。NightPrint 桌面工程在 `prototypes/Argus`，请从仓库根目录构建 `prototypes/NightPrint.sln`。部分文档转换还需本机 WPS 或 Microsoft Office。
 
 ```powershell
 dotnet build prototypes/NightPrint.sln -c Release
@@ -40,7 +40,7 @@ pwsh -File packaging/build.ps1
 
 ### 更新应用图标
 
-夜印的[标准图标](prototypes/Argus/Assets/NightPrint.svg)和[小尺寸图标](prototypes/Argus/Assets/NightPrint-small.svg)保存在 `prototypes/Argus/Assets`。修改矢量稿后，在可加载 `sharp` 的 Node.js 环境运行 `node packaging/icons.cjs`，同步提交生成的两个 PNG 和多尺寸 ICO。常规构建直接使用仓库中的图标，无需安装 Node.js。
+NightPrint 的[标准图标](prototypes/Argus/Assets/NightPrint.svg)和[小尺寸图标](prototypes/Argus/Assets/NightPrint-small.svg)保存在 `prototypes/Argus/Assets`。修改矢量稿后，在可加载 `sharp` 的 Node.js 环境运行 `node packaging/icons.cjs`，同步提交生成的两个 PNG 和多尺寸 ICO。常规构建直接使用仓库中的图标，无需安装 Node.js。
 
 ## 提交变更
 

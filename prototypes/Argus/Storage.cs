@@ -120,7 +120,7 @@ public partial class Desk
         }
         info.Children.Add(graph);
         info.Children.Add(Line(T("● ",12,"Blue"),T("打印历史 "+Amount(records),12,"Sub"),T("    ● ",12,"Purple"),T("用量统计 "+Amount(stats),12,"Sub")));
-        var clear=ActionButton("清除…",()=>Confirm("清除当前历史","清除夜印保存的打印历史和用量统计，不影响源文件、PDF、模板、队列和旧版归档。此操作无法撤销。",()=>
+        var clear=ActionButton("清除…",()=>Confirm("清除当前历史","清除 NightPrint 保存的打印历史和用量统计，不影响源文件、PDF、模板、队列和旧版归档。此操作无法撤销。",()=>
         {
             if(reviewing)return;
             history.RemoveAll(e=>!e.Imported);usage.Clear();ResetHistory();

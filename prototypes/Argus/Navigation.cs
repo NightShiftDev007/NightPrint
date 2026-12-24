@@ -32,7 +32,7 @@ public partial class Desk
         if (target == Section.Settings) returnSection = section is Section.File or Section.Advanced or Section.About ? Section.Print : section;
         if (target is Section.Advanced or Section.File or Section.About) toolOrigin = section;
         if (section == Section.Advanced) { resumeReview = null; LoadTemplates(); }
-        Title = target == Section.Settings ? "夜印 NightPrint · " + Local("设置") : "夜印 NightPrint";
+        Title = target == Section.Settings ? "NightPrint · " + Local("设置") : "NightPrint";
         ResetFit();
         section = target;
         switching = true;

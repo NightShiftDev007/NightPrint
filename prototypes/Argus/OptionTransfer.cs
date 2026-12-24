@@ -40,7 +40,7 @@ public partial class Desk
             if(new FileInfo(picker.FileName).Length>65536)throw new InvalidDataException("配置文件过大");
             var options=JsonSerializer.Deserialize<UiOptions>(File.ReadAllText(picker.FileName));
             if(options==null || options.Version!=1 || options.Theme<0 || options.Theme>ThemeService.Builtin.Count ||
-                !Enum.IsDefined(options.Close))throw new InvalidDataException("此文件不是受支持的夜印偏好。");
+                !Enum.IsDefined(options.Close))throw new InvalidDataException("请选择 NightPrint 导出的偏好文件。");
             Confirm("导入偏好设置","即将应用文件中的外观、语言、关闭行为和通知偏好，保留本机权限与数据。",()=>
             {
                 theme=options.Theme;

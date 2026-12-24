@@ -545,7 +545,7 @@ public partial class Desk
         catch (Exception ex)
         {
             FileLogger.Write(ex.ToString());
-            if (watchBatch == batch) TrayIcon.ShowBubble(Local("夜印 · 监视打印失败"), ex.Message);
+            if (watchBatch == batch) TrayIcon.ShowBubble(Local("NightPrint · 监视打印失败"), ex.Message);
         }
         finally
         {
@@ -570,7 +570,7 @@ public partial class Desk
         }
         if (batch.Failures.Count > 0)
         {
-            TrayIcon.ShowBubble(Local("夜印 · 监视打印失败"), string.Join("\n", batch.Failures.Take(3)));
+            TrayIcon.ShowBubble(Local("NightPrint · 监视打印失败"), string.Join("\n", batch.Failures.Take(3)));
             batch.Failures.Clear();
         }
     }

@@ -114,7 +114,7 @@ public partial class Desk
         if (exitRequested || preferences.Close == CloseBehavior.Exit) return;
         e.Cancel = true;
         if (preferences.Close == CloseBehavior.Minimize) { MinimizeToTray(); return; }
-        OpenDialog(Local("关闭夜印"));
+        OpenDialog(Local("关闭 NightPrint"));
         Note(Local("当前队列会自动保存。"));
         DialogFooter.Children.Add(ActionButton("取消", CloseDialog));
         DialogFooter.Children.Add(ActionButton("退出程序", () => { exitRequested = true; Close(); }));
@@ -123,9 +123,6 @@ public partial class Desk
 
     void MinimizeToTray()
     {
-        Application.Current.Resources["s.TrayTip"] = "夜印 NightPrint";
-        Application.Current.Resources["s.TrayOpen"] = Local("打开夜印");
-        Application.Current.Resources["s.TrayExit"] = Local("退出程序");
         try { TrayIcon.HideToTray(this); }
         catch (Exception) { WindowState = WindowState.Minimized; }
     }

@@ -1,12 +1,19 @@
-# 夜印 NightPrint 更新日志
+# NightPrint 更新日志
 
 [最新下载](https://github.com/NightShiftDev007/NightPrint/releases/latest) · [图文指南](docs/README.md) · [完整手册](prototypes/Argus/README.md)
 
-## 夜印 NightPrint 1.0.3
+## NightPrint 1.0.4
+
+[v1.0.4 正式发布](https://github.com/NightShiftDev007/NightPrint/releases/tag/v1.0.4) · [安装与升级](docs/README.md#安装与升级)
+
+- 应用名称统一为 NightPrint，更新窗口、设置向导、托盘、右键菜单、安装程序和快捷方式。
+- 保留原有安装标识与数据目录。升级时沿用原安装目录即可继续使用本地设置、模板和历史。
+
+## NightPrint 1.0.3
 
 [v1.0.3 正式发布](https://github.com/NightShiftDev007/NightPrint/releases/tag/v1.0.3) · [文件夹监视与托盘选表](docs/settings.md#文件夹监视) · [打印检查](prototypes/Argus/README.md#检查与输出)
 
-- 夜印使用独立的月牙、星光与打印机图标。主窗口、托盘、文件夹监视提示和安装程序采用同一套图形，小尺寸图标单独简化。
+- NightPrint 使用独立的月牙、星光与打印机图标。主窗口、托盘、文件夹监视提示和安装程序采用同一套图形，小尺寸图标单独简化。
 - 修正批量打印将原稿贴边一律提示为「贴边或超界」的问题。适配模式按驱动的可打印区域排版，原尺寸与自定义比例保留裁切风险提醒。原稿 5 mm 参考带可在「版面体检」里查看。
 - 打印检查分开显示已检查文件数、提醒和错误。只有提醒时可以继续核对。
 - 文件夹监视在系统托盘旁显示文件、规则和打印机。单个或多个普通文件、单工作表文件默认在 3 秒后打印。操作提示后本批倒计时停止，不会自行恢复。
@@ -15,7 +22,7 @@
 - 托盘提示显示每个文件的打印页数和勾选总页数，切换工作表后自动重新计算。带入主窗口时复用已排版的文档。
 - 多工作表文件等待勾选并确认，只打印所选工作表。取消或关闭提示不会提交任务或移动源文件。
 
-## 夜印 NightPrint 1.0.2
+## NightPrint 1.0.2
 
 [v1.0.2 正式发布](https://github.com/NightShiftDev007/NightPrint/releases/tag/v1.0.2) · [设置变化图解](docs/settings.md)
 
@@ -24,13 +31,13 @@
 - 设置改用分类导航，支持搜索、偏好 JSON 导入导出、登录后启动到托盘、窗口置顶、界面动画、打印状态提醒和 F1 快捷键帮助。
 - AI 访问页展示访问状态，增加复制指令、配置和命令入口。偏好导入不会覆盖本机授权。
 
-## 夜印 NightPrint 1.0.1
+## NightPrint 1.0.1
 
 - 新增首次配置向导，可选择 Windows 打印入口、登录启动、当次管理员权限、应用数据、打印历史及 PDF 目录。
 - 正式版直接使用本机队列，移除演示切换及默认示例文件。
 - 可选本机只读 MCP，默认关闭，提供队列、历史和用量统计。
 
-## 夜印 NightPrint 1.0.0
+## NightPrint 1.0.0
 
 基于 PrintPile 1.2.2 二次开发，界面设计灵感来自 Argus。首个独立版本加入 WPF 桌面工作区、打印工具箱、整套与跨文件拼版、页面编辑、离线 OCR、PDF 导出、任务恢复、设备分配和 Windows 右键菜单。
 
@@ -38,7 +45,7 @@
 
 # 上游 PrintPile 历史记录
 
-下方保留上游原版更新记录。历史版本号、Win7 支持及更新服务仅适用于上游项目。夜印当前安装包面向 Windows 10 / 11 x64。
+下方保留上游原版更新记录。历史版本号、Win7 支持及更新服务仅适用于上游项目。NightPrint 当前安装包面向 Windows 10 / 11 x64。
 
 ## 主线（Windows 10 / 11）
 

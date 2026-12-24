@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="512" height="512">
-  <title>夜印 NightPrint</title>
+  <title>NightPrint</title>
   <defs>
     <linearGradient id="sky" x1="0" y1="0" x2=".88" y2=".98">
       <stop stop-color="#394fc6"/>

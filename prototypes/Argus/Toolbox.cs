@@ -83,7 +83,7 @@ public partial class Desk
     {
         OpenDialog("Windows 右键菜单",520);
         bool installed=!reviewing && MenuKeys().All(Registered);
-        Note(installed?"当前用户已启用「加入夜印打印队列」。":"当前程序尚未注册右键菜单。");
+        Note(installed?"当前用户已启用「加入 NightPrint 打印队列」。":"当前程序尚未注册右键菜单。");
         Note("支持文档、图片和文件夹。Windows 11 可在「显示更多选项」中找到。文件加入本机队列后需要手动确认打印。");
         Note(DesktopPath);
         DialogFooter.Children.Add(ActionButton("关闭",CloseDialog));
