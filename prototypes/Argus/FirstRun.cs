@@ -41,22 +41,30 @@ public partial class Desk
         started=true;
         LoadAutoRules();
         LoadRecords();
-        if(string.IsNullOrWhiteSpace(deviceName))
-        {
-            try
-            {
-                var device=new System.Drawing.Printing.PrinterSettings();
-                if(device.IsValid)deviceName=device.PrinterName;
-            }
-            catch(Exception ex){FileLogger.Write(ex.Message);}
-        }
+        if(string.IsNullOrWhiteSpace(deviceName)) LoadDefaultPrinter();
         RefreshAll();
         if(startPage=="--settings")Settings();
         StartServices();
         UpdateAiListener();
         Topmost=preferences.AlwaysOnTop;
-        if(startPage=="--startup" && preferences.StartInTray) MinimizeToTray();
-        else if(section==Section.Print) Pan.Focus();
+        if(IsVisible && section==Section.Print) Pan.Focus();
+    }
+
+    async void LoadDefaultPrinter()
+    {
+        // A network printer or the spooler can take time to become ready at login.
+        try
+        {
+            var name = await System.Threading.Tasks.Task.Run(() =>
+            {
+                var device = new System.Drawing.Printing.PrinterSettings();
+                return device.IsValid ? device.PrinterName : null;
+            });
+            if (name == null || !string.IsNullOrWhiteSpace(deviceName) || busy || Dispatcher.HasShutdownStarted) return;
+            deviceName = name;
+            Totals();
+        }
+        catch(Exception ex){FileLogger.Write(ex.Message);}
     }
 
     static bool IsAdmin()

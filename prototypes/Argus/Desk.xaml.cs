@@ -67,18 +67,36 @@ public partial class Desk : Window
         }
         app.Resources.MergedDictionaries.Add(SharedResource("Styles.xaml"));
         var window = new Desk(review);
+        window.startPage = args.FirstOrDefault();
+        bool trayStartup = window.startPage == "--startup" && window.preferences.SetupDone && window.preferences.StartInTray;
+        if (window.startPage == "--startup")
+        {
+            // The display driver may still be initializing at sign-in. Limit the
+            // software fallback to this window, leaving normal launches unchanged.
+            window.SourceInitialized += (_, _) =>
+            {
+                if (PresentationSource.FromVisual(window) is System.Windows.Interop.HwndSource source)
+                    source.CompositionTarget.RenderMode = System.Windows.Interop.RenderMode.SoftwareOnly;
+            };
+        }
         if (!review)
         {
             BatchPrintCN.SingleInstance.Watch(() => window.Dispatcher.InvokeAsync(window.RestoreDesktop));
             window.receiveDelay.Tick += window.DrainPaths;
             _ = window.ListenForFiles();
-            window.Loaded += (_, _) =>
+            void InitializeDesktop(object sender, EventArgs e)
             {
                 window.ShowDesktopTray();
                 window.EnqueuePaths(incoming);
                 if (!window.preferences.SetupDone) window.ShowSetup();
                 else window.StartDesktop();
-            };
+                if (trayStartup && (!window.started || !BatchPrintCN.TrayIcon.IsVisible))
+                    window.Show();
+            }
+            // Never hide a newly created HWND in Loaded before its first frame.
+            // Keep services alive without showing a window until a restore request.
+            if (trayStartup) app.Startup += InitializeDesktop;
+            else window.Loaded += InitializeDesktop;
             window.Closed += (_, _) => { window.pipeStop.Cancel(); window.receiveDelay.Stop(); };
         }
         if (args.Length == 2 && args[0] == "--review")
@@ -86,8 +104,7 @@ public partial class Desk : Window
             window.Review(args[1]);
             return;
         }
-        window.startPage=args.FirstOrDefault();
-        try { app.Run(window); }
+        try { if (trayStartup) app.Run(); else app.Run(window); }
         finally { BatchPrintCN.SingleInstance.Release(); }
     }
 

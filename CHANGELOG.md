@@ -6,6 +6,7 @@
 
 | 版本与说明 | 主要更新 | Windows x64 |
 | --- | --- | --- |
+| [v1.0.7](https://github.com/NightShiftDev007/NightPrint/releases/tag/v1.0.7) | 修复登录自启后主窗口黑屏，减少启动等待 | [安装包](https://github.com/NightShiftDev007/NightPrint/releases/download/v1.0.7/NightPrint-1.0.7-win-x64-Setup.exe) · [SHA-256](https://github.com/NightShiftDev007/NightPrint/releases/download/v1.0.7/SHA256SUMS.txt) |
 | [v1.0.6](https://github.com/NightShiftDev007/NightPrint/releases/tag/v1.0.6) | 修复托盘右键菜单无法收起的问题 | [安装包](https://github.com/NightShiftDev007/NightPrint/releases/download/v1.0.6/NightPrint-1.0.6-win-x64-Setup.exe) · [SHA-256](https://github.com/NightShiftDev007/NightPrint/releases/download/v1.0.6/SHA256SUMS.txt) |
 | [v1.0.5](https://github.com/NightShiftDev007/NightPrint/releases/tag/v1.0.5) | 托盘常驻、关闭方式询问、手动保存队列 | [安装包](https://github.com/NightShiftDev007/NightPrint/releases/download/v1.0.5/NightPrint-1.0.5-win-x64-Setup.exe) · [SHA-256](https://github.com/NightShiftDev007/NightPrint/releases/download/v1.0.5/SHA256SUMS.txt) |
 | [v1.0.4](https://github.com/NightShiftDev007/NightPrint/releases/tag/v1.0.4) | 产品名称统一为 NightPrint | [安装包](https://github.com/NightShiftDev007/NightPrint/releases/download/v1.0.4/NightPrint-1.0.4-win-x64-Setup.exe) · [SHA-256](https://github.com/NightShiftDev007/NightPrint/releases/download/v1.0.4/SHA256SUMS.txt) |
@@ -13,6 +14,14 @@
 | [v1.0.2](https://github.com/NightShiftDev007/NightPrint/releases/tag/v1.0.2) | 统一保存位置与历史管理 | [安装包](https://github.com/NightShiftDev007/NightPrint/releases/download/v1.0.2/NightPrint-1.0.2-win-x64-Setup.exe) · [SHA-256](https://github.com/NightShiftDev007/NightPrint/releases/download/v1.0.2/SHA256SUMS.txt) |
 
 早期版本仅提供源码标签，可查看 [v1.0.1 源码](https://github.com/NightShiftDev007/NightPrint/tree/v1.0.1) 和 [v1.0.0 源码](https://github.com/NightShiftDev007/NightPrint/tree/v1.0.0)。下载不同版本时请分开保存各自的 `SHA256SUMS.txt`。
+
+## NightPrint 1.0.7
+
+[v1.0.7 正式发布](https://github.com/NightShiftDev007/NightPrint/releases/tag/v1.0.7) · [启动与关闭](docs/settings.md#启动与关闭)
+
+- 修复 Windows 登录后自动启动时，主窗口可能一片漆黑、需要退出重开的问题。启用「登录后启动到托盘」后，程序直接驻留托盘，首次打开时才显示主窗口。
+- 自动启动时主窗口采用软件渲染，减少显卡驱动初始化期间的显示异常。手动启动沿用原有渲染方式。
+- 未指定打印机时，在后台查询系统默认打印机，避免网络打印机响应慢时阻塞界面。
 
 ## NightPrint 1.0.6
 
